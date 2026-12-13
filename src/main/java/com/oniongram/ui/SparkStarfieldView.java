@@ -1,0 +1,319 @@
+package com.oniongram.ui;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
+import android.widget.FrameLayout;
+import com.oniongram.OnionConfig;
+import java.lang.reflect.Field;
+import java.util.Random;
+
+/**
+ * Dual-mode animated atmospheric backdrop for OnionGram:
+ *  - SPARK theme (default): Pure AMOLED #000000 + twinkling parallax stars + shooting meteors.
+ *  - WINTER theme: Deep winter night #040812 + softly falling, swaying snowflakes & frost bokeh.
+ *  - Mode 1 (opaqueBackground=true): Full backdrop for OnionGram screens.
+ *  - Mode 2 (opaqueBackground=false, 100% touch-passthrough): Live floating stars or falling snow
+ *    directly over Telegram's LaunchActivity (chat list, chats, settings).
+ */
+public final class SparkStarfieldView extends View {
+
+    private static final int PARTICLE_COUNT = 96;
+    private static final int METEOR_COUNT = 3;
+    private static final int TAG_SPARK_OVERLAY = 0x53504152;
+
+    private final boolean opaqueBackground;
+    private boolean winterMode;
+    private boolean lightStars = false;
+
+    private final float[] sx = new float[PARTICLE_COUNT];
+    private final float[] sy = new float[PARTICLE_COUNT];
+    private final float[] sr = new float[PARTICLE_COUNT];
+    private final float[] sv = new float[PARTICLE_COUNT];
+    private final float[] sp = new float[PARTICLE_COUNT];
+    private final int[] sc = new int[PARTICLE_COUNT];
+
+    private final float[] mx = new float[METEOR_COUNT];
+    private final float[] my = new float[METEOR_COUNT];
+    private final float[] mv = new float[METEOR_COUNT];
+
+    private final Paint starPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint meteorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint meteorTailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint flakePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private ValueAnimator animator;
+    private float tick = 0f;
+    private long lastFrameNs = 0L;
+
+    public static void attachIfEnabled(FrameLayout rootOverlay, OnionTheme theme) {
+        if (rootOverlay == null || theme == null) return;
+        OnionConfig cfg = OnionConfig.getInstance(rootOverlay.getContext());
+        if (!cfg.isSparkTheme() && !cfg.isWinterTheme()) return;
+        SparkStarfieldView sf = new SparkStarfieldView(rootOverlay.getContext(), true);
+        sf.setWinterMode(cfg.isWinterTheme());
+        rootOverlay.addView(sf, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+    }
+
+    /**
+     * Attaches or updates live Spark stars OR Winter falling snow directly on Telegram's LaunchActivity.
+     */
+    public static void syncWithTelegram(final Context ctx) {
+        if (ctx == null) return;
+        OnionConfig cfg = OnionConfig.getInstance(ctx);
+        final boolean spark = cfg.isSparkTheme();
+        final boolean winter = cfg.isWinterTheme();
+        final boolean enabled = spark || winter;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                Class<?> laCls = Class.forName("org.telegram.ui.LaunchActivity");
+                Field instField = laCls.getField("instance");
+                Object inst = instField.get(null);
+                if (!(inst instanceof Activity)) return;
+                Activity act = (Activity) inst;
+                if (act.isFinishing()) return;
+                ViewGroup content = act.findViewById(android.R.id.content);
+                if (content == null) return;
+
+                View existing = null;
+                for (int i = 0; i < content.getChildCount(); i++) {
+                    View ch = content.getChildAt(i);
+                    if (Integer.valueOf(TAG_SPARK_OVERLAY).equals(ch.getTag())) {
+                        existing = ch;
+                        break;
+                    }
+                }
+                if (enabled) {
+                    if (existing == null) {
+                        SparkStarfieldView overlay = new SparkStarfieldView(act, false);
+                        overlay.setWinterMode(winter);
+                        overlay.setTag(TAG_SPARK_OVERLAY);
+                        overlay.setClickable(false);
+                        overlay.setFocusable(false);
+                        overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                        content.addView(overlay, new FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                        ));
+                    } else {
+                        if (existing instanceof SparkStarfieldView) {
+                            ((SparkStarfieldView) existing).setWinterMode(winter);
+                        }
+                        existing.setVisibility(View.VISIBLE);
+                        existing.bringToFront();
+                    }
+                } else if (existing != null) {
+                    content.removeView(existing);
+                }
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    public SparkStarfieldView(Context context) {
+        this(context, true);
+    }
+
+    public SparkStarfieldView(Context context, boolean opaqueBackground) {
+        super(context);
+        this.opaqueBackground = opaqueBackground;
+        this.winterMode = OnionConfig.getInstance(context).isWinterTheme();
+        Random rnd = new Random(20261212L);
+        int[] palette = {0xFFFFFFFF, 0xFFE0F2FE, 0xFF93C5FD, 0xFFC4B5FD, 0xFFF8FAFC};
+        for (int i = 0; i < PARTICLE_COUNT; i++) {
+            sx[i] = rnd.nextFloat();
+            sy[i] = rnd.nextFloat();
+            sr[i] = 0.8f + rnd.nextFloat() * (opaqueBackground ? 2.2f : 1.8f);
+            sv[i] = 0.0003f + rnd.nextFloat() * 0.0012f;
+            sp[i] = rnd.nextFloat() * 6.28f;
+            sc[i] = palette[i % palette.length];
+        }
+        for (int i = 0; i < METEOR_COUNT; i++) {
+            mx[i] = rnd.nextFloat();
+            my[i] = rnd.nextFloat() * 0.65f;
+            mv[i] = 0.0038f + rnd.nextFloat() * 0.0040f;
+        }
+        meteorPaint.setStrokeCap(Paint.Cap.ROUND);
+        meteorTailPaint.setStrokeCap(Paint.Cap.ROUND);
+        flakePaint.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    public void setWinterMode(boolean winter) {
+        this.winterMode = winter;
+        invalidate();
+    }
+
+    public void setLightStars(boolean light) {
+        this.lightStars = light;
+        invalidate();
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        return false; // Always 100% touch-passthrough
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(10000);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(a -> {
+                long now = System.nanoTime();
+                long minIntervalNs = opaqueBackground ? 20_000_000L : 33_000_000L; // ~50fps screen, ~30fps chat overlay
+                if (now - lastFrameNs < minIntervalNs) return;
+                lastFrameNs = now;
+
+                tick += 0.048f;
+                if (winterMode) {
+                    // Snow falls gently downward with sinusoidal wind sway
+                    for (int i = 0; i < PARTICLE_COUNT; i++) {
+                        sy[i] += sv[i] * 1.45f;
+                        sx[i] += (float) Math.sin(tick * 0.8f + sp[i]) * 0.00055f;
+                        if (sy[i] > 1.03f) {
+                            sy[i] = -0.03f;
+                            sx[i] = (sx[i] + 0.37f) % 1.0f;
+                        }
+                        if (sx[i] < 0f) sx[i] += 1f;
+                        if (sx[i] > 1f) sx[i] -= 1f;
+                    }
+                } else {
+                    // Spark stars drift gently upward
+                    for (int i = 0; i < PARTICLE_COUNT; i++) {
+                        sy[i] -= sv[i];
+                        sx[i] += sv[i] * 0.22f;
+                        if (sy[i] < 0f) sy[i] += 1f;
+                        if (sx[i] > 1f) sx[i] -= 1f;
+                    }
+                    for (int i = 0; i < METEOR_COUNT; i++) {
+                        mx[i] += mv[i];
+                        my[i] += mv[i] * 0.65f;
+                        if (mx[i] > 1.35f || my[i] > 1.25f) {
+                            mx[i] = -0.15f - (i * 0.32f);
+                            my[i] = 0.04f + ((i * 0.23f) % 0.58f);
+                        }
+                    }
+                }
+                invalidate();
+            });
+            animator.start();
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (animator == null) return;
+        if (visibility == View.VISIBLE) {
+            if (animator.isPaused()) animator.resume();
+        } else {
+            if (!animator.isPaused()) animator.pause();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (animator != null) {
+            animator.cancel();
+            animator = null;
+        }
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        float d = getResources().getDisplayMetrics().density;
+
+        if (winterMode) {
+            if (opaqueBackground) {
+                canvas.drawColor(0xFF070709); // Deep neutral dark winter night
+            }
+            float alphaScale = opaqueBackground ? 0.95f : 0.72f;
+            flakePaint.setStrokeWidth(1.1f * d);
+            for (int i = 0; i < PARTICLE_COUNT; i++) {
+                float x = sx[i] * w;
+                float y = sy[i] * h;
+                float r = sr[i] * d;
+                float shimmer = 0.55f + 0.45f * (float) Math.sin(tick + sp[i]);
+                int alpha = Math.max(40, Math.min(255, (int) (shimmer * 235 * alphaScale)));
+                int col = (alpha << 24) | (i % 3 == 0 ? 0x00E4E4E7 : 0x00FFFFFF);
+                if (i % 5 == 0 && r > 1.8f * d) {
+                    // 6-ray crystal snowflake
+                    flakePaint.setColor(col);
+                    float arm = r * 1.9f;
+                    float diagX = arm * 0.866f;
+                    float diagY = arm * 0.5f;
+                    canvas.drawLine(x, y - arm, x, y + arm, flakePaint);
+                    canvas.drawLine(x - diagX, y - diagY, x + diagX, y + diagY, flakePaint);
+                    canvas.drawLine(x - diagX, y + diagY, x + diagX, y - diagY, flakePaint);
+                } else {
+                    starPaint.setColor(col);
+                    canvas.drawCircle(x, y, r, starPaint);
+                }
+            }
+            return;
+        }
+
+        // SPARK MODE
+        if (opaqueBackground) {
+            canvas.drawColor(lightStars ? 0xFFF5F5F7 : 0xFF000000);
+        }
+
+        float alphaScale = opaqueBackground ? (lightStars ? 0.42f : 1.0f) : 0.65f;
+        for (int i = 0; i < PARTICLE_COUNT; i++) {
+            float twinkle = 0.40f + 0.60f * (float) Math.sin(tick + sp[i]);
+            int alpha = Math.max(24, Math.min(255, (int) (twinkle * 240 * alphaScale)));
+            int c = lightStars ? 0xFF18181B : sc[i];
+            float x = sx[i] * w;
+            float y = sy[i] * h;
+            float r = sr[i] * d;
+            if (!lightStars && r > 2.0f * d) {
+                glowPaint.setColor((Math.max(8, alpha / 4) << 24) | (c & 0x00FFFFFF));
+                canvas.drawCircle(x, y, r * 2.1f, glowPaint);
+            }
+            starPaint.setColor((alpha << 24) | (c & 0x00FFFFFF));
+            canvas.drawCircle(x, y, r, starPaint);
+        }
+
+        if (!lightStars) {
+            int headAlpha = opaqueBackground ? 0xCC : 0x84;
+            int tailAlpha = opaqueBackground ? 0x44 : 0x2A;
+            meteorPaint.setStrokeWidth(1.5f * d);
+            meteorPaint.setColor((headAlpha << 24) | 0x00E4E4E7);
+            meteorTailPaint.setStrokeWidth(1.0f * d);
+            meteorTailPaint.setColor((tailAlpha << 24) | 0x00A1A1AA);
+            for (int i = 0; i < METEOR_COUNT; i++) {
+                float x = mx[i] * w;
+                float y = my[i] * h;
+                if (x > -50 && x < w + 50 && y > -50 && y < h + 50) {
+                    float midX = x - 18f * d;
+                    float midY = y - 11.5f * d;
+                    float endX = x - 44f * d;
+                    float endY = y - 28f * d;
+                    canvas.drawLine(midX, midY, endX, endY, meteorTailPaint);
+                    canvas.drawLine(x, y, midX, midY, meteorPaint);
+                }
+            }
+        }
+    }
+}

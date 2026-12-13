@@ -1,0 +1,28 @@
+# Build artifacts & large binaries (never commit APK/DEX/keystore/exe to Git)
+*.apk
+*.dex
+*.exe
+*.keystore
+*.jks
+*.pem
+*.crt
+*.log
+*.tmp
+*.zip
+onionhub/build/
+onionhub/dist/
+
+# Intermediate smali / build caches
+_smali*/
+_build*/
+_classes*/
+_dex*/
+_signed*/
+_covers*/
+_manifest_*.xml
+_xml_*.xml
+_base_*.apk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
