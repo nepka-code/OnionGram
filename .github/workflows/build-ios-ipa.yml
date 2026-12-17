@@ -20,16 +20,16 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
+      - name: Generate OnionGramTweak Xcode project
         working-directory: ios
         run: xcodegen generate
 
-      - name: Build unsigned Release iOS app (arm64)
+      - name: Build OnionGramTweak.framework (arm64)
         working-directory: ios
         run: |
           xcodebuild \
-            -project onionGram.xcodeproj \
-            -scheme onionGram \
+            -project OnionGramTweak.xcodeproj \
+            -scheme OnionGramTweak \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
@@ -38,14 +38,67 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             clean build
+          ls -la build/Build/Products/Release-iphoneos/OnionGramTweak.framework
 
-      - name: Package IPA
+      - name: Download real Telegram iOS base IPA (Nicegram v2.6.9-build-736)
         working-directory: ios
         run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/onionGram.app Payload/onionGram.app
-          zip -qry onionGram-2.0.0-ios.ipa Payload
-          ls -lh onionGram-2.0.0-ios.ipa
+          curl -sSL -f -o base_telegram.ipa "https://github.com/nicegram/Nicegram-iOS/releases/download/v2.6.9-build-736/Nicegram.ipa"
+          ls -lh base_telegram.ipa
+          rm -rf work && mkdir -p work
+          unzip -q base_telegram.ipa -d work
+          ls -la work/Payload
+
+      - name: Inject OnionGramTweak.framework & rebrand Telegram.app to onionGram 2.0.0
+        working-directory: ios
+        run: |
+          APP_DIR="work/Payload/Telegram.app"
+          mkdir -p "$APP_DIR/Frameworks"
+          cp -R build/Build/Products/Release-iphoneos/OnionGramTweak.framework "$APP_DIR/Frameworks/OnionGramTweak.framework"
+
+          # Remove extensions/watch/old signatures so Sideloadly free Apple ID signs cleanly
+          rm -rf "$APP_DIR/PlugIns" "$APP_DIR/Watch" "$APP_DIR/Extensions" "$APP_DIR/_CodeSignature"
+          find "$APP_DIR/Frameworks" -name "_CodeSignature" -type d -exec rm -rf {} +
+
+          # Strip old signature on main binary & inject OnionGramTweak.framework
+          codesign --remove-signature "$APP_DIR/Telegram" || true
+          python3 tools/inject_dylib.py "$APP_DIR/Telegram" "@executable_path/Frameworks/OnionGramTweak.framework/OnionGramTweak"
+          otool -L "$APP_DIR/Telegram" | grep -i OnionGramTweak
+
+          # Copy onionGram Home Screen icons & update Info.plist
+          cp Resources/RebrandIcons/*.png "$APP_DIR/"
+          python3 - <<'PY'
+          import plistlib
+          p = "work/Payload/Telegram.app/Info.plist"
+          with open(p, "rb") as f:
+              pl = plistlib.load(f)
+          pl["CFBundleDisplayName"] = "onionGram"
+          pl["CFBundleName"] = "onionGram"
+          pl["CFBundleShortVersionString"] = "2.0.0"
+          pl.pop("UISupportedDevices", None)
+          pl.pop("CFBundleIconName", None)
+          pl["CFBundleIcons"] = {
+              "CFBundlePrimaryIcon": {
+                  "CFBundleIconFiles": ["OnionAppIcon60x60"],
+                  "UIPrerenderedIcon": True,
+              }
+          }
+          pl["CFBundleIcons~ipad"] = {
+              "CFBundlePrimaryIcon": {
+                  "CFBundleIconFiles": ["OnionAppIcon60x60", "OnionAppIcon76x76", "OnionAppIcon83.5x83.5"],
+                  "UIPrerenderedIcon": True,
+              }
+          }
+          with open(p, "wb") as f:
+              plistlib.dump(pl, f)
+          print("Updated Info.plist:", pl["CFBundleDisplayName"], pl["CFBundleShortVersionString"])
+          PY
+
+      - name: Package onionGram-2.0.0-ios.ipa
+        working-directory: ios/work
+        run: |
+          zip -qry ../onionGram-2.0.0-ios.ipa Payload
+          ls -lh ../onionGram-2.0.0-ios.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4

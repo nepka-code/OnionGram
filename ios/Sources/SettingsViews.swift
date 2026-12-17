@@ -16,7 +16,7 @@ struct OnionSettingsRootView: View {
                     VStack(spacing: 0) {
                         // Centered Hero Brand (Real textured onionGram squircle icon + onionGram + 2.0.0)
                         VStack(spacing: 8) {
-                            if let uiImg = UIImage(named: "OnionLogo") {
+                            if let uiImg = OnionGramBootstrapper.loadOnionLogo() {
                                 Image(uiImage: uiImg)
                                     .resizable()
                                     .scaledToFill()
