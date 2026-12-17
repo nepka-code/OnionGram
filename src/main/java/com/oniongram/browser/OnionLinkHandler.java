@@ -118,7 +118,7 @@ public class OnionLinkHandler {
             try {
                 Toast.makeText(
                         context,
-                        "Маршрутизация .onion отключена в настройках OnionGram",
+                        "Маршрутизация .onion отключена в настройках onionGram",
                         Toast.LENGTH_SHORT
                 ).show();
             } catch (Throwable ignored) {

@@ -131,20 +131,20 @@ public final class OnionIntroView extends View {
         float half = logoSize * 0.5f;
         float corner = logoSize * 0.25f;
 
-        // 1. Breathing ambient glow aura behind logo
-        float auraR = half * (1.42f + 0.12f * pulse);
+        // 1. Neutral monochrome breathing ambient glow behind real textured OnionGram icon
+        float auraR = half * (1.36f + 0.10f * pulse);
         glowPaint.setShader(new RadialGradient(
                 cx, cy + bobY, auraR,
-                new int[]{0x558B95B8, 0x223A82C4, 0x00000000},
-                new float[]{0.0f, 0.58f, 1.0f},
+                new int[]{0x38E4E4E7, 0x16A1A1AA, 0x00000000},
+                new float[]{0.0f, 0.56f, 1.0f},
                 Shader.TileMode.CLAMP
         ));
         canvas.drawCircle(cx, cy + bobY, auraR, glowPaint);
 
-        // 2. Two rotating orbital rings (Tor / Onion cyber style)
+        // 2. Two clean monochrome orbital rings
         float ringR1 = half * 1.24f;
-        ringPaint.setStrokeWidth(1.6f * d);
-        ringPaint.setColor(0x388E99B8);
+        ringPaint.setStrokeWidth(1.5f * d);
+        ringPaint.setColor(0x30E4E4E7);
         canvas.save();
         canvas.rotate((float) Math.toDegrees(phase), cx, cy + bobY);
         RectF r1 = new RectF(cx - ringR1, cy + bobY - ringR1, cx + ringR1, cy + bobY + ringR1);
@@ -153,8 +153,8 @@ public final class OnionIntroView extends View {
         canvas.restore();
 
         float ringR2 = half * 1.38f;
-        ringPaint2.setStrokeWidth(1.2f * d);
-        ringPaint2.setColor(0x285CA4E6);
+        ringPaint2.setStrokeWidth(1.1f * d);
+        ringPaint2.setColor(0x20A1A1AA);
         canvas.save();
         canvas.rotate((float) -Math.toDegrees(phase * 0.7f), cx, cy + bobY);
         RectF r2 = new RectF(cx - ringR2, cy + bobY - ringR2, cx + ringR2, cy + bobY + ringR2);
@@ -162,14 +162,14 @@ public final class OnionIntroView extends View {
         canvas.drawArc(r2, 210f, 80f, false, ringPaint2);
         canvas.restore();
 
-        // 3. Speed-trail floating light particles
+        // 3. Neutral silver-white floating light particles
         for (int i = 0; i < 6; i++) {
             float t = ((phase / (float) (Math.PI * 2.0)) + i / 6f) % 1f;
             float px = cx - half * (0.6f + t * 0.85f) + (i % 3) * 14f * d;
             float py = cy + bobY + half * (0.55f + t * 0.75f) - (i % 2) * 12f * d;
-            int alpha = (int) (Math.sin(t * Math.PI) * 150);
-            particlePaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 210, 224, 245));
-            canvas.drawCircle(px, py, (1.8f + (i % 2)) * d, particlePaint);
+            int alpha = (int) (Math.sin(t * Math.PI) * 135);
+            particlePaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 228, 228, 231));
+            canvas.drawCircle(px, py, (1.6f + (i % 2)) * d, particlePaint);
         }
 
         // 4. Soft elevation shadow underneath

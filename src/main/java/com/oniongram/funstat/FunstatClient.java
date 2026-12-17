@@ -23,7 +23,7 @@ import org.json.JSONObject;
  */
 public class FunstatClient {
     private static final String BASE_URL = "https://telelog.org/api/v1";
-    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OnionGram/1.0";
+    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) onionGram/2.0.0";
 
     private final Context appContext;
     private volatile String overrideToken;
@@ -98,7 +98,7 @@ public class FunstatClient {
     private String makeGetRequest(String endpoint) throws Exception {
         String token = resolveActiveToken();
         if (token == null || token.trim().isEmpty()) {
-            throw new Exception("Токен Funstat не указан. Введите ваш API-токен в Настройках OnionGram → Анализ Funstat.");
+            throw new Exception("Токен Funstat не указан. Введите ваш API-токен в Настройках onionGram → Анализ Funstat.");
         }
         URL url = new URL(BASE_URL + endpoint);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();

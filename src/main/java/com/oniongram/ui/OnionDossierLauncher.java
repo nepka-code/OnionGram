@@ -28,7 +28,7 @@ public final class OnionDossierLauncher {
             Context ctx = (Context) actObj;
 
             if (!OnionConfig.getInstance(ctx).isFunstatEnabled()) {
-                Toast.makeText(ctx, "Интеграция FunStat OSINT отключена в настройках OnionGram", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, "Интеграция FunStat OSINT отключена в настройках onionGram", Toast.LENGTH_SHORT).show();
                 return;
             }
 

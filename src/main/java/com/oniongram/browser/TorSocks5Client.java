@@ -255,7 +255,7 @@ public final class TorSocks5Client {
                                     + "<body><div class='card'><h3>Редирект в клирнет заблокирован</h3>"
                                     + "<p>Скрытый сервис .onion попытался перенаправить браузер на внешний адрес вне сети Tor:</p>"
                                     + "<p><code>" + escapeHtml(resolved) + "</code></p>"
-                                    + "<p>OnionGram заблокировал переход для защиты вашего реального IP-адреса.</p>"
+                                    + "<p>onionGram заблокировал переход для защиты вашего реального IP-адреса.</p>"
                                     + "</div></body></html>";
                             return new TorResponse(
                                     200,

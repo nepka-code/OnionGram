@@ -113,6 +113,9 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
+            if (theme != null) theme.invalidateGlassCards();
+        });
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(theme.dp(16), theme.dp(8), theme.dp(16), theme.dp(32));
@@ -309,7 +312,7 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         pTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         pTxt.addView(pTitle);
         TextView pSub = new TextView(this);
-        pSub.setText("Поднимает локальный прокси-сервер прямо внутри OnionGram");
+        pSub.setText("Поднимает локальный прокси-сервер прямо внутри onionGram");
         pSub.setTextColor(theme.textSecondary);
         pSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         pTxt.addView(pSub);
@@ -428,10 +431,12 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         if (startStopBotBtn != null) {
             if (engine.isBotRunning()) {
                 startStopBotBtn.setText("Остановить бота (" + engine.getActiveBotUsername() + ")");
-                startStopBotBtn.setBackground(theme.pillDrawable(0xFFEF4444, 12));
+                startStopBotBtn.setTextColor(0xFFFFFFFF);
+                startStopBotBtn.setBackground(theme.pillDrawable(0xFFEF4444, 14));
             } else {
                 startStopBotBtn.setText("Запустить бота");
-                startStopBotBtn.setBackground(theme.pillDrawable(theme.accent, 12));
+                startStopBotBtn.setTextColor(theme.contrastTextFor(theme.accent));
+                startStopBotBtn.setBackground(theme.pillDrawable(theme.accent, 14));
             }
         }
         if (botStatusBadge != null) {
@@ -467,7 +472,7 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
 
     private void styleTab(TextView tv, boolean selected) {
         if (selected) {
-            tv.setTextColor(0xFFFFFFFF);
+            tv.setTextColor(theme.contrastTextFor(theme.accent));
             tv.setBackground(theme.pillDrawable(theme.accent, 14));
         } else {
             tv.setTextColor(theme.textSecondary);
@@ -527,11 +532,11 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         EditText et = new EditText(this);
         et.setText(val);
         et.setTextColor(theme.textPrimary);
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         et.setSingleLine(true);
         et.setInputType(inputType);
-        et.setBackground(theme.inputDrawable());
-        et.setPadding(theme.dp(12), theme.dp(10), theme.dp(12), theme.dp(10));
+        et.setBackground(theme.glassSurfaceFor(this, et, 14));
+        et.setPadding(theme.dp(14), theme.dp(12), theme.dp(14), theme.dp(12));
         parent.addView(et);
         return et;
     }
@@ -539,16 +544,16 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
     private TextView makeBtn(String label, boolean primary) {
         TextView tv = new TextView(this);
         tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(theme.dp(12), theme.dp(11), theme.dp(12), theme.dp(11));
+        tv.setPadding(theme.dp(14), theme.dp(12), theme.dp(14), theme.dp(12));
         if (primary) {
-            tv.setTextColor(0xFFFFFFFF);
-            tv.setBackground(theme.pillDrawable(theme.accent, 12));
+            tv.setTextColor(theme.contrastTextFor(theme.accent));
+            tv.setBackground(theme.pillDrawable(theme.accent, 14));
         } else {
             tv.setTextColor(theme.textPrimary);
-            tv.setBackground(theme.inputDrawable());
+            tv.setBackground(theme.glassSurfaceFor(this, tv, 14));
         }
         return tv;
     }

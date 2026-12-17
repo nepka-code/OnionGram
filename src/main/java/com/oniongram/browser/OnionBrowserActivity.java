@@ -293,7 +293,7 @@ public class OnionBrowserActivity extends Activity {
                                 renderDiagnosticPage(
                                         reqUrl,
                                         "Маршрутизация .onion отключена",
-                                        "Включите маршрутизацию Tor .onion в настройках OnionGram. "
+                                        "Включите маршрутизацию Tor .onion в настройках onionGram. "
                                                 + "Прямой выход .onion в клирнет заблокирован для предотвращения утечки DNS."
                                 )
                         );
@@ -413,7 +413,7 @@ public class OnionBrowserActivity extends Activity {
                 + ".tag{display:inline-block;background:#22222E;color:#03DAC6;padding:4px 9px;border-radius:6px;font-size:12px;margin-top:6px;}"
                 + "a{color:#03DAC6;text-decoration:none;display:block;padding:8px 0;font-size:13.5px;border-bottom:1px solid #242430;}"
                 + "</style></head><body>"
-                + "<div class='card'><h2>Изолированный браузер OnionGram (.onion)</h2>"
+                + "<div class='card'><h2>Изолированный браузер onionGram (.onion)</h2>"
                 + "<p>Весь трафик доменов <b>.onion</b> туннелируется напрямую через SOCKS5 с удаленным разрешением имен (ATYP 0x03). "
                 + "Обычный трафик мессенджера и клирнет-ссылки работают напрямую без замедления.</p>"
                 + "<span class='tag'>SOCKS5: " + TorSocks5Client.escapeHtml(proxy) + "</span></div>"

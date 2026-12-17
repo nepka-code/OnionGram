@@ -39,8 +39,11 @@ def patch_xml_text(text):
     def repl(m):
         open_tag, name, value, close_tag = m.group(1), m.group(2), m.group(3), m.group(4)
         new_val = value.replace("oniontygram", "onion_gramm")
-        if name not in KEEP_NAMES and "AyuGram" in new_val:
-            new_val = new_val.replace("AyuGram", "OnionGram")
+        if name not in KEEP_NAMES:
+            if "AyuGram" in new_val:
+                new_val = new_val.replace("AyuGram", "onionGram")
+            if "OnionGram" in new_val:
+                new_val = new_val.replace("OnionGram", "onionGram")
         if new_val == value:
             return m.group(0)
         return open_tag + new_val + close_tag
@@ -103,9 +106,11 @@ def patch_locbin(raw):
         if "oniontygram" in t2:
             t2 = t2.replace("oniontygram", "onion_gramm")
         if h in INTRO_HASHES and "**Telegram**" in t2:
-            t2 = t2.replace("**Telegram**", "**OnionGram**")
+            t2 = t2.replace("**Telegram**", "**onionGram**")
         if "AyuGram" in t2 and not any(k in t2 for k in KEEP_BIN_SUBSTR):
-            t2 = t2.replace("AyuGram", "OnionGram")
+            t2 = t2.replace("AyuGram", "onionGram")
+        if "OnionGram" in t2:
+            t2 = t2.replace("OnionGram", "onionGram")
         if t2 != t:
             changed += 1
             s = t2.encode("utf-8")
@@ -245,7 +250,7 @@ def ensure_clean_base_apk():
 def package_and_sign(dex_dir, classes9_path, base_apk):
     replacements = {
         "AndroidManifest.xml": open(os.path.join(ROOT, "_manifest_v9.xml"), "rb").read(),
-        "resources.arsc": open(os.path.join(ROOT, "_arsc_new.bin"), "rb").read(),
+        "resources.arsc": open(os.path.join(ROOT, "_arsc_new.bin"), "rb").read().replace(b"OnionGram", b"onionGram"),
         "res/YPa.xml": open(os.path.join(ROOT, "_xml_YPa.xml"), "rb").read(),
         "res/hUl.xml": open(os.path.join(ROOT, "_xml_hUl.xml"), "rb").read(),
         "classes.dex": open(os.path.join(dex_dir, "classes.dex"), "rb").read(),
@@ -405,6 +410,7 @@ if __name__ == "__main__":
     patch_all_v9.patch_contacts_controller_smali()
     patch_all_v9.patch_ayu_inapp_and_alerts()
     patch_all_v9.patch_settings_and_profile_smali()
+    patch_all_v9.patch_login_and_intro_smali()
 
     base_apk = ensure_clean_base_apk()
     c9 = compile_classes9_dex()

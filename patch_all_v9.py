@@ -304,16 +304,28 @@ def patch_ayu_infra_smali():
     txt = open(path, "r", encoding="utf-8").read().replace("\r\n", "\n")
     orig = txt
 
-    # 1. Replace LSParanoid "AyuGram" prefix in getVersionString() with "OnionGram"
-    old_prefix_re = re.compile(
-        r"const-wide v1, -0x36356be659d7L\s+"
-        r"(?:\.line \d+\s+)?"
-        r"invoke-static \{v1, v2\}, Lorg/lsposed/lsparanoid/Deobfuscator\$AyuGram4A\$TMessagesProj;->getString\(J\)Ljava/lang/String;\s+"
-        r"move-result-object v1"
+    # 1. Replace getAppVersion() -> "2.0.0" and getVersionString() -> "onionGram 2.0.0"
+    app_ver_re = re.compile(r"\.method public static getAppVersion\(\)Ljava/lang/String;[\s\S]*?\.end method")
+    clean_app_ver = (
+        ".method public static getAppVersion()Ljava/lang/String;\n"
+        "    .registers 1\n\n"
+        '    const-string v0, "2.0.0"\n\n'
+        "    return-object v0\n"
+        ".end method"
     )
-    if 'const-string v1, "OnionGram"' not in txt:
-        txt, n1 = old_prefix_re.subn('const-string v1, "OnionGram"', txt, count=1)
-        assert n1 == 1, f"Failed to patch getVersionString prefix in AyuInfra.smali (n1={n1})"
+    txt, n0 = app_ver_re.subn(clean_app_ver, txt, count=1)
+    assert n0 == 1, "Failed to patch getAppVersion() in AyuInfra.smali"
+
+    ver_str_re = re.compile(r"\.method public static getVersionString\(\)Ljava/lang/String;[\s\S]*?\.end method")
+    clean_ver_str = (
+        ".method public static getVersionString()Ljava/lang/String;\n"
+        "    .registers 1\n\n"
+        '    const-string v0, "onionGram 2.0.0"\n\n'
+        "    return-object v0\n"
+        ".end method"
+    )
+    txt, n1 = ver_str_re.subn(clean_ver_str, txt, count=1)
+    assert n1 == 1, "Failed to patch getVersionString() in AyuInfra.smali"
 
     # 2. Make isModified() return false (0x0) cleanly so no " mod <skull>" is appended
     is_mod_re = re.compile(

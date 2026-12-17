@@ -2,6 +2,8 @@ package com.oniongram.ui;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -39,7 +41,7 @@ public final class OnionTheme {
             "Telegram", "Белый", "Серый", "Spark", "Onion", "Циан", "Изумруд", "Рубин", "Янтарь", "Розовый"
     };
     public static final String[] ACCENT_HEXES = {
-            "#3A82C4", "#E2E8F0", "#9CA3AF", "#D4D4D8", "#8B5CF6", "#06B6D4", "#10B981", "#EF4444", "#F59E0B", "#EC4899"
+            "#3B82F6", "#ECEEF2", "#9CA3AF", "#D4D4D8", "#8B5CF6", "#06B6D4", "#10B981", "#EF4444", "#F59E0B", "#EC4899"
     };
 
     public static final int ICON_TOR = 1;
@@ -51,6 +53,7 @@ public final class OnionTheme {
     public static final int ICON_CHANNEL = 7;
     public static final int ICON_GLOBE = 8;
     public static final int ICON_HOST = 9;
+    public static final int ICON_ROUTER = 10;
 
     public final boolean dark;
     public final boolean amoled;
@@ -63,13 +66,17 @@ public final class OnionTheme {
     public final int cardStroke;
     public final int textPrimary;
     public final int textSecondary;
+    public final int textSection;
     public final int divider;
     public final int inputBg;
+    public final int backBtnBg;
     public final int switchOff;
     public final int accent;
     public final int cardRadiusDp;
     public final int fontSizeSp;
     public final float density;
+    private OnionLiquidGlass.BackdropProvider backdropProvider;
+    private final java.util.List<View> glassViews = new java.util.ArrayList<>();
 
     private OnionTheme(Context ctx, OnionConfig cfg) {
         this.density = ctx.getResources().getDisplayMetrics().density;
@@ -77,61 +84,37 @@ public final class OnionTheme {
         this.winter = cfg.isWinterTheme();
         this.liquidGlass = cfg.isLiquidGlass();
         this.dark = this.spark || this.winter || cfg.isDarkMode();
-        this.amoled = this.dark && !this.spark && !this.winter && cfg.isAmoledMode();
-        this.accent = safeParseColor(cfg.getAccentColorHex(), 0xFFE4E4E7);
-        this.cardRadiusDp = Math.min(cfg.getCardRadiusDp(), 18);
+        this.amoled = this.dark && (this.spark || this.winter || cfg.isAmoledMode());
+        this.accent = safeParseColor(cfg.getAccentColorHex(), 0xFFD4D4D8);
+        this.cardRadiusDp = Math.max(8, Math.min(cfg.getCardRadiusDp(), 28));
         this.fontSizeSp = cfg.getFontSizeSp();
 
-        if (this.winter) {
-            this.bg = 0xFF070709;
-            this.headerBg = 0xAA070709;
-            this.cardBg = 0x821E1E21;
-            this.cardStroke = 0x22FFFFFF;
-            this.textPrimary = 0xFFF5F5F7;
-            this.textSecondary = 0xFF8E8E93;
-            this.divider = 0x16FFFFFF;
-            this.inputBg = 0x881A1A1D;
-            this.switchOff = 0xFF2E2E32;
-        } else if (this.spark) {
-            this.bg = 0xFF000000;
-            this.headerBg = 0xAA000000;
-            this.cardBg = 0x821C1C1F;
-            this.cardStroke = 0x20FFFFFF;
-            this.textPrimary = 0xFFFFFFFF;
-            this.textSecondary = 0xFF8E8E93;
-            this.divider = 0x14FFFFFF;
-            this.inputBg = 0x881A1A1D;
-            this.switchOff = 0xFF2E2E32;
-        } else if (!dark) {
-            this.bg = this.liquidGlass ? 0xFFE6EEF8 : 0xFFF1F2F4;
-            this.headerBg = this.liquidGlass ? 0x88FFFFFF : 0xEAF1F2F4;
-            this.cardBg = this.liquidGlass ? 0x7AFFFFFF : 0xFFFFFFFF;
-            this.cardStroke = this.liquidGlass ? 0xBBFFFFFF : 0x0A000000;
-            this.textPrimary = 0xFF18191B;
-            this.textSecondary = 0xFF64748B;
-            this.divider = 0x24000000;
-            this.inputBg = this.liquidGlass ? 0x66FFFFFF : 0xFFF1F2F4;
-            this.switchOff = 0xFFD4D7DC;
-        } else if (!amoled) {
-            this.bg = this.liquidGlass ? 0xFF0B0E17 : 0xFF121316;
-            this.headerBg = this.liquidGlass ? 0x77161B29 : 0xEA121316;
-            this.cardBg = this.liquidGlass ? 0x661E2436 : 0xFF1C1E22;
-            this.cardStroke = this.liquidGlass ? 0x55FFFFFF : 0x10FFFFFF;
-            this.textPrimary = 0xFFF1F2F4;
-            this.textSecondary = 0xFF8A8F98;
-            this.divider = 0x18FFFFFF;
-            this.inputBg = this.liquidGlass ? 0x55141824 : 0xFF141619;
-            this.switchOff = 0xFF3A3D45;
+        if (!dark) {
+            // exteraGram Clean Light
+            this.bg = 0xFFF2F2F7;
+            this.headerBg = 0x00000000;
+            this.cardBg = this.liquidGlass ? 0xC8FFFFFF : 0xFFFFFFFF;
+            this.cardStroke = this.liquidGlass ? 0x18000000 : 0x00000000;
+            this.textPrimary = 0xFF111113;
+            this.textSecondary = 0xFF6C6C70;
+            this.textSection = 0xFF3A3A3C;
+            this.divider = 0x12000000;
+            this.inputBg = 0xFFEFEFF4;
+            this.backBtnBg = 0xFFE5E5EA;
+            this.switchOff = 0xFFD1D1D6;
         } else {
+            // exteraGram Unified AMOLED Dark (Zero colored tints, pure #000000 & #141416 surfaces)
             this.bg = 0xFF000000;
-            this.headerBg = 0xCC000000;
-            this.cardBg = this.liquidGlass ? 0x55161822 : 0xFF0D0E11;
-            this.cardStroke = this.liquidGlass ? 0x55FFFFFF : 0x14FFFFFF;
-            this.textPrimary = 0xFFF1F2F4;
-            this.textSecondary = 0xFF8A8F98;
-            this.divider = 0x14FFFFFF;
-            this.inputBg = 0xFF141619;
-            this.switchOff = 0xFF3A3D45;
+            this.headerBg = 0x00000000;
+            this.cardBg = this.liquidGlass ? 0xC618181C : 0xFF141416;
+            this.cardStroke = this.liquidGlass ? 0x18FFFFFF : 0x00000000;
+            this.textPrimary = 0xFFFFFFFF;
+            this.textSecondary = 0xFF8A8A8E;
+            this.textSection = 0xFFE5E5EA;
+            this.divider = 0x11FFFFFF;
+            this.inputBg = this.liquidGlass ? 0xB01C1C21 : 0xFF1C1C20;
+            this.backBtnBg = 0xFF1C1C1E;
+            this.switchOff = 0xFF2C2C31;
         }
     }
 
@@ -246,56 +229,79 @@ public final class OnionTheme {
         }
     }
 
+    public Drawable cardDrawableFor(Context ctx, View owner) {
+        if (liquidGlass) {
+            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
+                    ctx, owner, backdropProvider, dark, winter, dp(cardRadiusDp));
+            if (owner != null) {
+                glassViews.add(owner);
+            }
+            return lgd;
+        }
+        return cardDrawable();
+    }
+
+    public void invalidateGlassCards() {
+        for (int i = glassViews.size() - 1; i >= 0; i--) {
+            View v = glassViews.get(i);
+            if (v == null || !v.isAttachedToWindow()) {
+                if (v == null) glassViews.remove(i);
+                continue;
+            }
+            v.invalidate();
+        }
+    }
+
+    public int contrastTextFor(int color) {
+        int r = Color.red(color);
+        int g = Color.green(color);
+        int b = Color.blue(color);
+        double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+        return lum > 0.62 ? 0xFF111113 : 0xFFFFFFFF;
+    }
+
+    public Drawable glassSurfaceFor(Context ctx, View owner, int radiusDp) {
+        if (liquidGlass) {
+            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
+                    ctx, owner, backdropProvider, dark, winter, dp(radiusDp));
+            if (owner != null) {
+                glassViews.add(owner);
+            }
+            return lgd;
+        }
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(inputBg);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
     public GradientDrawable cardDrawable() {
-        GradientDrawable d;
-        if (liquidGlass || spark || winter) {
-            // Neutral translucent smoky-gray glass (no blue tint)
-            int topC = dark ? 0x8A262629 : 0xB8FFFFFF;
-            int botC = dark ? 0x6E161618 : 0x8CEAEAEF;
-            d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{topC, botC});
-            d.setStroke(dp(1), cardStroke);
-        } else {
-            d = new GradientDrawable();
-            d.setColor(cardBg);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(cardBg);
+        if (cardStroke != 0) {
             d.setStroke(dp(1), cardStroke);
         }
         d.setCornerRadius(dp(cardRadiusDp));
         return d;
     }
 
-    /** Attaches Spark pure-black Starfield, Winter falling snow, OR Liquid Glass mesh glow orbs behind cards */
+    /** Attaches Spark pure-black Starfield, Winter falling snow, OR neutral micro-grid backdrop behind glass cards */
     public void attachVisualBackdrop(FrameLayout rootOverlay) {
         if (rootOverlay == null) return;
-        if (spark || winter) {
-            SparkStarfieldView.attachIfEnabled(rootOverlay, this);
-        } else if (liquidGlass) {
-            View mesh = new View(rootOverlay.getContext()) {
-                private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                @Override protected void onDraw(Canvas canvas) {
-                    int w = getWidth(), h = getHeight();
-                    if (w <= 0 || h <= 0) return;
-                    canvas.drawColor(bg);
-                    int c1 = (accent & 0x00FFFFFF) | (dark ? 0x44000000 : 0x38000000);
-                    int c2 = dark ? 0x448B5CF6 : 0x3238BDF8;
-                    int c3 = dark ? 0x3306B6D4 : 0x2CE879F9;
-                    p.setShader(new android.graphics.RadialGradient(w * 0.2f, h * 0.18f, w * 0.65f, c1, 0x00000000, Shader.TileMode.CLAMP));
-                    canvas.drawCircle(w * 0.2f, h * 0.18f, w * 0.65f, p);
-                    p.setShader(new android.graphics.RadialGradient(w * 0.85f, h * 0.55f, w * 0.7f, c2, 0x00000000, Shader.TileMode.CLAMP));
-                    canvas.drawCircle(w * 0.85f, h * 0.55f, w * 0.7f, p);
-                    p.setShader(new android.graphics.RadialGradient(w * 0.35f, h * 0.88f, w * 0.65f, c3, 0x00000000, Shader.TileMode.CLAMP));
-                    canvas.drawCircle(w * 0.35f, h * 0.88f, w * 0.65f, p);
-                }
-            };
-            rootOverlay.addView(mesh, 0, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        SparkStarfieldView sf = SparkStarfieldView.attachIfEnabled(rootOverlay, this);
+        if (sf != null) {
+            this.backdropProvider = sf;
+            sf.setOnBackdropFrame(this::invalidateGlassCards);
         }
     }
 
     public GradientDrawable inputDrawable() {
         GradientDrawable d = new GradientDrawable();
         d.setColor(inputBg);
-        d.setCornerRadius(dp(12));
-        d.setStroke(dp(1), divider);
+        d.setCornerRadius(dp(14));
+        if (liquidGlass) {
+            d.setStroke(Math.max(1, dp(1)), dark ? 0x1AFFFFFF : 0x14000000);
+        }
         return d;
     }
 
@@ -306,13 +312,67 @@ public final class OnionTheme {
         return d;
     }
 
+    /**
+     * Renders our real textured OnionGram app icon inside a crisp exteraGram squircle (84dp, 23dp radius).
+     */
+    public FrameLayout createAppIconView(Context ctx, int sizeDp) {
+        FrameLayout wrap = new FrameLayout(ctx);
+        int sz = dp(sizeDp);
+        wrap.setLayoutParams(new LinearLayout.LayoutParams(sz, sz));
+        wrap.setElevation(dp(8));
+
+        final float cornerPx = dp(Math.round(sizeDp * 0.274f));
+        View iconView = new View(ctx) {
+            private Bitmap bmp;
+            private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path clip = new Path();
+            private final RectF rf = new RectF();
+            private final OnionSquircleLogoDrawable fallback = new OnionSquircleLogoDrawable();
+
+            {
+                rimPaint.setStyle(Paint.Style.STROKE);
+                rimPaint.setColor(0x28FFFFFF);
+                rimPaint.setStrokeWidth(1.2f * density);
+                try {
+                    int resId = ctx.getResources().getIdentifier("intro_ayugram_logo", "drawable", ctx.getPackageName());
+                    if (resId != 0) {
+                        bmp = BitmapFactory.decodeResource(ctx.getResources(), resId);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                rf.set(0, 0, getWidth(), getHeight());
+                if (bmp != null && !bmp.isRecycled()) {
+                    canvas.save();
+                    clip.reset();
+                    clip.addRoundRect(rf, cornerPx, cornerPx, Path.Direction.CW);
+                    canvas.clipPath(clip);
+                    canvas.drawBitmap(bmp, null, rf, bmpPaint);
+                    canvas.restore();
+                    rf.inset(0.6f * density, 0.6f * density);
+                    canvas.drawRoundRect(rf, cornerPx, cornerPx, rimPaint);
+                } else {
+                    fallback.setBounds(0, 0, getWidth(), getHeight());
+                    fallback.draw(canvas);
+                }
+            }
+        };
+        wrap.addView(iconView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        return wrap;
+    }
+
     public LinearLayout createCard(Context ctx) {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(cardDrawable());
+        card.setBackground(cardDrawableFor(ctx, card));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(16);
+        lp.bottomMargin = dp(18);
         card.setLayoutParams(lp);
         return card;
     }
@@ -320,31 +380,41 @@ public final class OnionTheme {
     public TextView createSectionLabel(Context ctx, String text) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextColor(accent);
+        tv.setTextColor(textSection);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setPadding(dp(12), 0, dp(12), dp(8));
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setPadding(dp(12), dp(2), dp(12), dp(9));
         return tv;
     }
 
     public View createRowDivider(Context ctx, int leftMarginDp) {
+        return createRowDivider(ctx, leftMarginDp, 0);
+    }
+
+    public View createRowDivider(Context ctx, int leftMarginDp, int rightMarginDp) {
         View v = new View(ctx);
         v.setBackgroundColor(divider);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
         lp.leftMargin = dp(leftMarginDp);
+        lp.rightMargin = dp(rightMarginDp);
         v.setLayoutParams(lp);
         return v;
     }
 
     public FrameLayout createCircleBackButton(Context ctx, Runnable onClick) {
         FrameLayout btn = new FrameLayout(ctx);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(dark ? (amoled ? 0xFF141519 : 0xE61C1E22) : 0xEBFFFFFF);
-        bg.setStroke(dp(1), cardStroke);
-        btn.setBackground(bg);
-        btn.setElevation(dark ? 0f : dp(2));
+        if (liquidGlass) {
+            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
+                    ctx, btn, backdropProvider, dark, winter, dp(21));
+            glassViews.add(btn);
+            btn.setBackground(lgd);
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(backBtnBg);
+            btn.setBackground(bg);
+        }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
         btn.setLayoutParams(lp);
@@ -358,7 +428,7 @@ public final class OnionTheme {
     }
 
     /**
-     * Telegram-style animated pill switch (44x24dp) matching .tg-switch in HTML.
+     * exteraGram / Material You pill switch (48x28dp, 20dp white thumb).
      */
     public static final class TgSwitch extends View {
         private boolean checked;
@@ -366,6 +436,7 @@ public final class OnionTheme {
         private int offColor;
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final float d;
 
@@ -376,7 +447,10 @@ public final class OnionTheme {
             this.offColor = offColor;
             this.d = ctx.getResources().getDisplayMetrics().density;
             thumbPaint.setColor(Color.WHITE);
-            thumbPaint.setShadowLayer(2f * d, 0f, 1f * d, 0x38000000);
+            thumbPaint.setShadowLayer(2.5f * d, 0f, 1.5f * d, 0x58000000);
+            thumbStrokePaint.setStyle(Paint.Style.STROKE);
+            thumbStrokePaint.setColor(0x28000000);
+            thumbStrokePaint.setStrokeWidth(0.8f * d);
             setLayerType(LAYER_TYPE_SOFTWARE, null);
         }
 
@@ -397,7 +471,7 @@ public final class OnionTheme {
 
         @Override
         protected void onMeasure(int wSpec, int hSpec) {
-            setMeasuredDimension(Math.round(44 * d), Math.round(24 * d));
+            setMeasuredDimension(Math.round(48 * d), Math.round(28 * d));
         }
 
         @Override
@@ -409,9 +483,10 @@ public final class OnionTheme {
             canvas.drawRoundRect(rect, h / 2f, h / 2f, trackPaint);
 
             float r = 10f * d;
-            float cx = checked ? (w - 2f * d - r) : (2f * d + r);
+            float cx = checked ? (w - 4f * d - r) : (4f * d + r);
             float cy = h / 2f;
             canvas.drawCircle(cx, cy, r, thumbPaint);
+            canvas.drawCircle(cx, cy, r - 0.4f * d, thumbStrokePaint);
         }
     }
 
@@ -419,7 +494,6 @@ public final class OnionTheme {
         if (rootOverlay == null || message == null) return;
         Context ctx = rootOverlay.getContext();
 
-        // Remove previous toast if any
         View existing = rootOverlay.findViewWithTag("onion_toast");
         if (existing != null) {
             rootOverlay.removeView(existing);
@@ -429,25 +503,30 @@ public final class OnionTheme {
         toast.setTag("onion_toast");
         toast.setOrientation(LinearLayout.HORIZONTAL);
         toast.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(t.dark ? 0xF22C2F36 : 0xF225282E);
-        bg.setCornerRadius(t.dp(16));
-        toast.setBackground(bg);
-        toast.setPadding(t.dp(16), t.dp(10), t.dp(16), t.dp(10));
-        toast.setElevation(t.dp(6));
+        if (t.liquidGlass) {
+            toast.setBackground(t.glassSurfaceFor(ctx, toast, 16));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xF5202024);
+            bg.setCornerRadius(t.dp(16));
+            toast.setBackground(bg);
+        }
+        toast.setPadding(t.dp(16), t.dp(12), t.dp(16), t.dp(12));
+        toast.setElevation(t.dp(8));
 
-        TextView check = new TextView(ctx);
-        check.setText("✓");
-        check.setTextColor(0xFF5CA4E6);
-        check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        check.setTypeface(Typeface.DEFAULT_BOLD);
-        check.setPadding(0, 0, t.dp(8), 0);
-        toast.addView(check);
+        View dot = new View(ctx);
+        GradientDrawable dotBg = new GradientDrawable();
+        dotBg.setShape(GradientDrawable.OVAL);
+        dotBg.setColor(t.accent);
+        dot.setBackground(dotBg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(t.dp(8), t.dp(8));
+        dlp.rightMargin = t.dp(10);
+        toast.addView(dot, dlp);
 
         TextView tv = new TextView(ctx);
         tv.setText(message);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTextColor(t.dark || !t.liquidGlass ? Color.WHITE : t.textPrimary);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         toast.addView(tv);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -645,6 +724,15 @@ public final class OnionTheme {
                     c.drawCircle(6 * s, 17 * s, 0.9f * s, paint);
                     c.drawLine(10 * s, 7 * s, 18 * s, 7 * s, paint);
                     c.drawLine(10 * s, 17 * s, 18 * s, 17 * s, paint);
+                    break;
+                case ICON_ROUTER:
+                    // Sleek vector onionRouter network-hub icon (outer ring + inner ring + 3 routing nodes)
+                    c.drawCircle(12 * s, 12 * s, 9.2f * s, paint);
+                    c.drawCircle(12 * s, 12 * s, 4.5f * s, paint);
+                    c.drawCircle(12 * s, 12 * s, 1.3f * s, paint);
+                    c.drawLine(12 * s, 2.8f * s, 12 * s, 7.5f * s, paint);
+                    c.drawLine(16.0f * s, 14.3f * s, 20.0f * s, 16.6f * s, paint);
+                    c.drawLine(8.0f * s, 14.3f * s, 4.0f * s, 16.6f * s, paint);
                     break;
                 default:
                     c.drawCircle(12 * s, 12 * s, 9.5f * s, paint);

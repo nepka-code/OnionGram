@@ -106,12 +106,15 @@ public class OnionToolsActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
+            if (theme != null) theme.invalidateGlassCards();
+        });
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(theme.dp(16), theme.dp(8), theme.dp(16), theme.dp(36));
+        body.setPadding(theme.dp(14), theme.dp(8), theme.dp(14), theme.dp(36));
 
         // 1. IP / Tor / Telelog Network Analyzer
-        body.addView(theme.createSectionLabel(this, "АНАЛИЗАТОР СЕТИ И УТЕЧЕК"));
+        body.addView(theme.createSectionLabel(this, "Анализатор сети и утечек"));
         LinearLayout netCard = theme.createCard(this);
         netCard.setPadding(theme.dp(16), theme.dp(14), theme.dp(16), theme.dp(14));
 
@@ -133,7 +136,7 @@ public class OnionToolsActivity extends Activity {
         body.addView(netCard);
 
         // 2. EXIF Inspector & Cleaner
-        body.addView(theme.createSectionLabel(this, "ОЧИСТИТЕЛЬ EXIF-МЕТАДАННЫХ"));
+        body.addView(theme.createSectionLabel(this, "Очиститель EXIF-метаданных"));
         LinearLayout exifCard = theme.createCard(this);
         exifCard.setPadding(theme.dp(16), theme.dp(14), theme.dp(16), theme.dp(14));
 
@@ -174,7 +177,7 @@ public class OnionToolsActivity extends Activity {
         body.addView(exifCard);
 
         // 3. Encrypted Stealth Notes Vault
-        body.addView(theme.createSectionLabel(this, "СТЕЛС-СЕЙФ ЗАМЕТОК (PIN)"));
+        body.addView(theme.createSectionLabel(this, "Стелс-сейф заметок (PIN)"));
         LinearLayout vaultCard = theme.createCard(this);
         vaultCard.setPadding(theme.dp(16), theme.dp(14), theme.dp(16), theme.dp(14));
 
@@ -232,7 +235,7 @@ public class OnionToolsActivity extends Activity {
         body.addView(vaultCard);
 
         // 4. Password & Alias Generator
-        body.addView(theme.createSectionLabel(this, "ГЕНЕРАТОР ПАРОЛЕЙ И НИКОВ"));
+        body.addView(theme.createSectionLabel(this, "Генератор паролей и ников"));
         LinearLayout genCard = theme.createCard(this);
         genCard.setPadding(theme.dp(16), theme.dp(14), theme.dp(16), theme.dp(14));
 
@@ -394,12 +397,12 @@ public class OnionToolsActivity extends Activity {
                 OnionTheme.showTelegramToast(rootOverlay, theme, "Не удалось декодировать фото");
                 return;
             }
-            String filename = "OnionGram_Clean_" + System.currentTimeMillis() + ".jpg";
+            String filename = "onionGram_Clean_" + System.currentTimeMillis() + ".jpg";
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues cv = new ContentValues();
                 cv.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
                 cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-                cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/OnionGram");
+                cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/onionGram");
                 Uri outUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
                 if (outUri != null) {
                     try (OutputStream os = getContentResolver().openOutputStream(outUri)) {
@@ -407,7 +410,7 @@ public class OnionToolsActivity extends Activity {
                     }
                 }
             } else {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "OnionGram");
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "onionGram");
                 dir.mkdirs();
                 File out = new File(dir, filename);
                 try (FileOutputStream fos = new FileOutputStream(out)) {
@@ -415,7 +418,7 @@ public class OnionToolsActivity extends Activity {
                 }
             }
             bmp.recycle();
-            OnionTheme.showTelegramToast(rootOverlay, theme, "Сохранено без EXIF: Pictures/OnionGram/" + filename);
+            OnionTheme.showTelegramToast(rootOverlay, theme, "Сохранено без EXIF: Pictures/onionGram/" + filename);
         } catch (Throwable t) {
             OnionTheme.showTelegramToast(rootOverlay, theme, "Ошибка сохранения: " + t.getMessage());
         }
@@ -562,7 +565,7 @@ public class OnionToolsActivity extends Activity {
     private void copyText(String txt, String msg) {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("OnionGram", txt));
+            cm.setPrimaryClip(ClipData.newPlainText("onionGram", txt));
             OnionTheme.showTelegramToast(rootOverlay, theme, msg);
         }
     }
@@ -572,27 +575,27 @@ public class OnionToolsActivity extends Activity {
         et.setHint(hint);
         et.setHintTextColor(theme.textSecondary);
         et.setTextColor(theme.textPrimary);
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         et.setInputType(inputType);
         et.setSingleLine(true);
-        et.setBackground(theme.inputDrawable());
-        et.setPadding(theme.dp(12), theme.dp(10), theme.dp(12), theme.dp(10));
+        et.setBackground(theme.glassSurfaceFor(this, et, 14));
+        et.setPadding(theme.dp(14), theme.dp(12), theme.dp(14), theme.dp(12));
         return et;
     }
 
     private TextView makeActionBtn(String label, boolean primary) {
         TextView tv = new TextView(this);
         tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(theme.dp(12), theme.dp(11), theme.dp(12), theme.dp(11));
+        tv.setPadding(theme.dp(14), theme.dp(12), theme.dp(14), theme.dp(12));
         if (primary) {
-            tv.setTextColor(0xFFFFFFFF);
-            tv.setBackground(theme.pillDrawable(theme.accent, 12));
+            tv.setTextColor(theme.contrastTextFor(theme.accent));
+            tv.setBackground(theme.pillDrawable(theme.accent, 14));
         } else {
             tv.setTextColor(theme.textPrimary);
-            tv.setBackground(theme.inputDrawable());
+            tv.setBackground(theme.glassSurfaceFor(this, tv, 14));
         }
         return tv;
     }

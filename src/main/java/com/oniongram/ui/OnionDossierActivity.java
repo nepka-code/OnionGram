@@ -172,7 +172,7 @@ public class OnionDossierActivity extends Activity {
         profileMetaTv.setTextColor(theme.textSecondary);
         profileMetaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         profileMetaTv.setPadding(0, theme.dp(2), 0, theme.dp(10));
-        profileMetaTv.setText("Введите ID или @username выше, либо откройте профиль в OnionGram");
+        profileMetaTv.setText("Введите ID или @username выше, либо откройте профиль в onionGram");
         summaryCard.addView(profileMetaTv);
 
         // 2x2 Metrics Grid
@@ -457,7 +457,7 @@ public class OnionDossierActivity extends Activity {
                 summaryView.setText(text);
 
                 fullReportBuffer.setLength(0);
-                fullReportBuffer.append("=== OnionGram OSINT Досье ===\n")
+                fullReportBuffer.append("=== onionGram OSINT Досье ===\n")
                         .append(shownName).append(" (").append(shownUser).append(", ID ").append(stats.id).append(")\n")
                         .append("Сообщений: ").append(stats.totalMsgCount)
                         .append(" | Групп: ").append(stats.totalGroups).append("\n")
@@ -534,7 +534,7 @@ public class OnionDossierActivity extends Activity {
                 : (profileNameTv.getText() + "\n" + summaryView.getText());
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("OnionGram OSINT", text));
+            cm.setPrimaryClip(ClipData.newPlainText("onionGram OSINT", text));
             OnionTheme.showTelegramToast(rootOverlay, theme, "Досье скопировано");
         }
     }

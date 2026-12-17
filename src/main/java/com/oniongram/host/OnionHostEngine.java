@@ -53,7 +53,7 @@ public final class OnionHostEngine {
     private Thread botThread;
 
     private volatile boolean proxyRunning = false;
-    private volatile int activeProxyPort = 8443;
+    private volatile int activeProxyPort = 10809;
     private ServerSocket proxyServerSocket;
     private Thread proxyThread;
 

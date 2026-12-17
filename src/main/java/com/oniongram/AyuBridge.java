@@ -111,6 +111,167 @@ public final class AyuBridge {
         }
     }
 
+    /**
+     * Syncs OnionGram Liquid Glass with Telegram/exteraGram's native GPU blur & glass chrome:
+     * ForceBlur, GlassMessageMenu, GlassOutlineStyle.GLARE, SharedConfig.useNewBlur, and chatBlur.
+     */
+    public static void applyTelegramLiquidGlass(Context context, boolean enabled) {
+        try {
+            setExteraBoolean("setForceBlur", enabled);
+            setExteraBoolean("setGlassMessageMenu", enabled);
+            setExteraBoolean("setNewChatHeaderStyle", enabled);
+            try {
+                Class<?> cfgClass = Class.forName("com.exteragram.messenger.ExteraConfig");
+                Class<?> styleCls = Class.forName("com.exteragram.messenger.GlassOutlineStyle");
+                Object styleVal = Enum.valueOf((Class) styleCls, enabled ? "GLARE" : "HIDDEN");
+                Method setStyle = cfgClass.getMethod("setGlassOutlineStyle", styleCls);
+                setStyle.invoke(null, styleVal);
+            } catch (Throwable ignored) {
+            }
+            try {
+                Class<?> sc = Class.forName("org.telegram.messenger.SharedConfig");
+                try {
+                    Field fNew = sc.getField("useNewBlur");
+                    fNew.setBoolean(null, enabled);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Field fPhoto = sc.getField("photoViewerBlur");
+                    fPhoto.setBoolean(null, enabled);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Method isBlur = sc.getMethod("chatBlurEnabled");
+                    Object cur = isBlur.invoke(null);
+                    if (cur instanceof Boolean && ((Boolean) cur) != enabled) {
+                        Method toggle = sc.getMethod("toggleChatBlur");
+                        toggle.invoke(null);
+                    }
+                } catch (Throwable ignored) {
+                }
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Applies an active Local MTProto Proxy (e.g. 127.0.0.1:8443 + Fake-TLS secret) directly into
+     * Telegram's native ConnectionsManager and SharedConfig so OnionGram connects without VPN.
+     */
+    public static boolean applyTelegramMtpProxy(Context context, String host, int port, String secret) {
+        try {
+            Class<?> psCls = Class.forName("org.telegram.utils.proxy.ProxySettings");
+            Class<?> typeCls = Class.forName("org.telegram.utils.proxy.ProxySettings$Type");
+            Object mtprotoType = Enum.valueOf((Class) typeCls, "MTPROTO");
+
+            Object builder = psCls.getMethod("builder").invoke(null);
+            Class<?> bCls = builder.getClass();
+            bCls.getMethod("setType", typeCls).invoke(builder, mtprotoType);
+            bCls.getMethod("setAddress", String.class).invoke(builder, host);
+            bCls.getMethod("setPort", int.class).invoke(builder, port);
+            bCls.getMethod("setSecret", String.class).invoke(builder, secret != null ? secret : "");
+            bCls.getMethod("setUser", String.class).invoke(builder, "");
+            bCls.getMethod("setPassword", String.class).invoke(builder, "");
+            Object ps = bCls.getMethod("build").invoke(builder);
+
+            // Persist in mainconfig SharedPreferences
+            try {
+                SharedPreferences sp = null;
+                try {
+                    Class<?> mc = Class.forName("org.telegram.messenger.MessagesController");
+                    sp = (SharedPreferences) mc.getMethod("getGlobalMainSettings").invoke(null);
+                } catch (Throwable ignored) {
+                }
+                if (sp == null && context != null) {
+                    sp = context.getApplicationContext().getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+                }
+                if (sp != null) {
+                    SharedPreferences.Editor ed = sp.edit();
+                    ed.putBoolean("proxy_enabled", true);
+                    ed.putString("proxy_ip", host);
+                    ed.putInt("proxy_port", port);
+                    ed.putString("proxy_secret", secret != null ? secret : "");
+                    ed.putString("proxy_user", "");
+                    ed.putString("proxy_pass", "");
+                    try {
+                        int typeInt = (Integer) psCls.getMethod("typeToInt", typeCls).invoke(null, mtprotoType);
+                        ed.putInt("proxy_type", typeInt);
+                    } catch (Throwable ignored) {
+                    }
+                    ed.apply();
+                }
+            } catch (Throwable ignored) {
+            }
+
+            // Update SharedConfig.currentProxy & proxyList
+            try {
+                Class<?> sc = Class.forName("org.telegram.messenger.SharedConfig");
+                Class<?> piCls = Class.forName("org.telegram.messenger.SharedConfig$ProxyInfo");
+                Object info = piCls.getConstructor(psCls).newInstance(ps);
+                try {
+                    sc.getField("currentProxy").set(null, info);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Object listObj = sc.getField("proxyList").get(null);
+                    if (listObj instanceof java.util.List) {
+                        java.util.List list = (java.util.List) listObj;
+                        // Remove old local 127.0.0.1 entry before prepending fresh one
+                        for (int i = list.size() - 1; i >= 0; i--) {
+                            Object it = list.get(i);
+                            if (it != null) {
+                                Object sObj = piCls.getField("settings").get(it);
+                                if (sObj != null) {
+                                    Object addr = psCls.getMethod("getAddress").invoke(sObj);
+                                    if ("127.0.0.1".equals(addr)) {
+                                        list.remove(i);
+                                    }
+                                }
+                            }
+                        }
+                        list.add(0, info);
+                    }
+                } catch (Throwable ignored) {
+                }
+            } catch (Throwable ignored) {
+            }
+
+            // Apply live to native C++ ConnectionsManager
+            Class<?> cm = Class.forName("org.telegram.tgnet.ConnectionsManager");
+            cm.getMethod("setProxySettings", boolean.class, psCls).invoke(null, true, ps);
+            postProxyChangedNotification();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static void disableTelegramProxy(Context context) {
+        try {
+            if (context != null) {
+                SharedPreferences sp = context.getApplicationContext().getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+                sp.edit().putBoolean("proxy_enabled", false).apply();
+            }
+            Class<?> psCls = Class.forName("org.telegram.utils.proxy.ProxySettings");
+            Object empty = psCls.getField("EMPTY").get(null);
+            Class<?> cm = Class.forName("org.telegram.tgnet.ConnectionsManager");
+            cm.getMethod("setProxySettings", boolean.class, psCls).invoke(null, false, empty);
+            postProxyChangedNotification();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void postProxyChangedNotification() {
+        try {
+            Class<?> nc = Class.forName("org.telegram.messenger.NotificationCenter");
+            Object inst = nc.getMethod("getGlobalInstance").invoke(null);
+            int id = nc.getField("proxySettingsChanged").getInt(null);
+            nc.getMethod("postNotificationName", int.class, Object[].class).invoke(inst, id, new Object[0]);
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static Float getAvatarCorners() {
         try {
             Class<?> cfgClass = Class.forName("com.exteragram.messenger.ExteraConfig");

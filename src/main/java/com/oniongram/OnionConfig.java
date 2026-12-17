@@ -10,7 +10,7 @@ public class OnionConfig {
     public static final String CHANNEL_URL = "https://t.me/onion_gramm";
     public static final String CHAT_USERNAME = "@oniongramchat";
     public static final String CHAT_URL = "https://t.me/oniongramchat";
-    public static final String VERSION_LABEL = "2026.12.11 (13.1.1)";
+    public static final String VERSION_LABEL = "2.0.0";
 
     // Tor Browser & Proxy Settings
     public static final String KEY_TOR_ENABLED = "tor_routing_enabled";
@@ -25,6 +25,14 @@ public class OnionConfig {
     public static final String KEY_UI_WINTER_THEME = "ui_winter_theme";
     public static final String KEY_UI_AVATAR_RING = "ui_avatar_ring";
     public static final String KEY_UI_LIQUID_GLASS = "ui_liquid_glass";
+    public static final String KEY_LG_REFRACTION = "lg_refraction";
+    public static final String KEY_LG_BLUR = "lg_blur";
+    public static final String KEY_LG_CHROMA = "lg_chroma";
+    public static final String KEY_LG_EDGE_HIGHLIGHT = "lg_edge_highlight";
+    public static final String KEY_LG_SPECULAR = "lg_specular";
+    public static final String KEY_LG_FRESNEL = "lg_fresnel";
+    public static final String KEY_LG_Z_RADIUS = "lg_z_radius";
+    public static final String KEY_LG_BEVEL_MODE = "lg_bevel_mode";
     public static final String KEY_UI_ACCENT_COLOR = "ui_accent_color";
     public static final String KEY_UI_CARD_RADIUS = "ui_card_radius";
     public static final String KEY_UI_FONT_SIZE = "ui_font_size";
@@ -40,11 +48,21 @@ public class OnionConfig {
     public static final String KEY_FUNSTAT_COMMON_GROUPS = "funstat_common_groups";
     public static final String KEY_FUNSTAT_AUTO_CONFIRM_PAID = "funstat_confirm_paid";
 
-    // Anti-Block & Network
+    // Anti-Block & Network + onionRouter Engine (No VPN)
     public static final String KEY_AB_DPI_BYPASS = "ab_dpi_bypass";
     public static final String KEY_AB_MTPROTO_FALLBACK = "ab_mtproto_fallback";
     public static final String KEY_AB_FORCE_DOWNLOAD = "ab_force_download";
     public static final String KEY_AB_DISABLE_ADS = "ab_disable_ads";
+    public static final String KEY_MTP_AUTO_START = "mtp_auto_start";
+    public static final String KEY_MTP_LOCAL_PORT = "mtp_local_port";
+    public static final String KEY_ROUTER_PROFILE = "router_profile";
+    public static final String KEY_ROUTER_DPI_MODE = "router_dpi_mode";
+    public static final String KEY_ROUTER_STRICT_HMAC = "router_strict_hmac";
+    public static final String KEY_ROUTER_AUTO_FAILOVER = "router_auto_failover";
+    public static final String KEY_ROUTER_TCP_NODELAY = "router_tcp_nodelay";
+    public static final String KEY_ROUTER_PREFER_443 = "router_prefer_443";
+    public static final String KEY_ROUTER_AUTO_ROTATE = "router_auto_rotate";
+    public static final String KEY_ROUTER_CUSTOM_LINK = "router_custom_link";
 
     // Privacy & AyuGram Engine
     public static final String KEY_GHOST_MODE = "ayu_ghost_mode";
@@ -185,9 +203,73 @@ public class OnionConfig {
         prefs.edit().putBoolean(KEY_UI_LIQUID_GLASS, glass).apply();
     }
 
+    public float getLgRefraction() {
+        return prefs.getFloat(KEY_LG_REFRACTION, 0.78f);
+    }
+
+    public void setLgRefraction(float v) {
+        prefs.edit().putFloat(KEY_LG_REFRACTION, Math.max(0f, Math.min(1.6f, v))).apply();
+    }
+
+    public float getLgBlur() {
+        return prefs.getFloat(KEY_LG_BLUR, 0.28f);
+    }
+
+    public void setLgBlur(float v) {
+        prefs.edit().putFloat(KEY_LG_BLUR, Math.max(0f, Math.min(1f, v))).apply();
+    }
+
+    public float getLgChroma() {
+        return prefs.getFloat(KEY_LG_CHROMA, 0.08f);
+    }
+
+    public void setLgChroma(float v) {
+        prefs.edit().putFloat(KEY_LG_CHROMA, Math.max(0f, Math.min(0.30f, v))).apply();
+    }
+
+    public float getLgEdgeHighlight() {
+        return prefs.getFloat(KEY_LG_EDGE_HIGHLIGHT, 0.28f);
+    }
+
+    public void setLgEdgeHighlight(float v) {
+        prefs.edit().putFloat(KEY_LG_EDGE_HIGHLIGHT, Math.max(0f, Math.min(1f, v))).apply();
+    }
+
+    public float getLgSpecular() {
+        return prefs.getFloat(KEY_LG_SPECULAR, 0.30f);
+    }
+
+    public void setLgSpecular(float v) {
+        prefs.edit().putFloat(KEY_LG_SPECULAR, Math.max(0f, Math.min(1f, v))).apply();
+    }
+
+    public float getLgFresnel() {
+        return prefs.getFloat(KEY_LG_FRESNEL, 1.05f);
+    }
+
+    public void setLgFresnel(float v) {
+        prefs.edit().putFloat(KEY_LG_FRESNEL, Math.max(0f, Math.min(2f, v))).apply();
+    }
+
+    public int getLgZRadius() {
+        return prefs.getInt(KEY_LG_Z_RADIUS, 24);
+    }
+
+    public void setLgZRadius(int v) {
+        prefs.edit().putInt(KEY_LG_Z_RADIUS, Math.max(6, Math.min(56, v))).apply();
+    }
+
+    public int getLgBevelMode() {
+        return prefs.getInt(KEY_LG_BEVEL_MODE, 0);
+    }
+
+    public void setLgBevelMode(int mode) {
+        prefs.edit().putInt(KEY_LG_BEVEL_MODE, mode == 1 ? 1 : 0).apply();
+    }
+
     public String getAccentColorHex() {
-        String c = prefs.getString(KEY_UI_ACCENT_COLOR, "#E4E4E7");
-        return (c == null || c.isEmpty()) ? "#E4E4E7" : c;
+        String c = prefs.getString(KEY_UI_ACCENT_COLOR, "#D4D4D8");
+        return (c == null || c.isEmpty()) ? "#D4D4D8" : c;
     }
 
     public void setAccentColorHex(String hex) {
@@ -338,6 +420,91 @@ public class OnionConfig {
     public void setDisableAdsEnabled(boolean v) {
         prefs.edit().putBoolean(KEY_AB_DISABLE_ADS, v).apply();
         AyuBridge.setAyuBoolean("setDisableAds", v);
+    }
+
+    public boolean isMtpAutoStart() {
+        return prefs.getBoolean(KEY_MTP_AUTO_START, false);
+    }
+
+    public void setMtpAutoStart(boolean v) {
+        prefs.edit().putBoolean(KEY_MTP_AUTO_START, v).apply();
+    }
+
+    public int getMtpLocalPort() {
+        int p = prefs.getInt(KEY_MTP_LOCAL_PORT, 8443);
+        return (p < 1024 || p > 65535) ? 8443 : p;
+    }
+
+    public void setMtpLocalPort(int port) {
+        int clamped = (port < 1024 || port > 65535) ? 8443 : port;
+        prefs.edit().putInt(KEY_MTP_LOCAL_PORT, clamped).apply();
+    }
+
+    public String getRouterProfile() {
+        String s = prefs.getString(KEY_ROUTER_PROFILE, "auto");
+        return (s == null || s.isEmpty()) ? "auto" : s;
+    }
+
+    public void setRouterProfile(String p) {
+        prefs.edit().putString(KEY_ROUTER_PROFILE, p != null ? p : "auto").apply();
+    }
+
+    public String getRouterDpiMode() {
+        String s = prefs.getString(KEY_ROUTER_DPI_MODE, "standard");
+        return (s == null || s.isEmpty()) ? "standard" : s;
+    }
+
+    public void setRouterDpiMode(String m) {
+        prefs.edit().putString(KEY_ROUTER_DPI_MODE, m != null ? m : "standard").apply();
+    }
+
+    public boolean isRouterStrictHmac() {
+        return prefs.getBoolean(KEY_ROUTER_STRICT_HMAC, true);
+    }
+
+    public void setRouterStrictHmac(boolean v) {
+        prefs.edit().putBoolean(KEY_ROUTER_STRICT_HMAC, v).apply();
+    }
+
+    public boolean isRouterAutoFailover() {
+        return prefs.getBoolean(KEY_ROUTER_AUTO_FAILOVER, true);
+    }
+
+    public void setRouterAutoFailover(boolean v) {
+        prefs.edit().putBoolean(KEY_ROUTER_AUTO_FAILOVER, v).apply();
+    }
+
+    public boolean isRouterTcpNoDelay() {
+        return prefs.getBoolean(KEY_ROUTER_TCP_NODELAY, true);
+    }
+
+    public void setRouterTcpNoDelay(boolean v) {
+        prefs.edit().putBoolean(KEY_ROUTER_TCP_NODELAY, v).apply();
+    }
+
+    public boolean isRouterPrefer443() {
+        return prefs.getBoolean(KEY_ROUTER_PREFER_443, false);
+    }
+
+    public void setRouterPrefer443(boolean v) {
+        prefs.edit().putBoolean(KEY_ROUTER_PREFER_443, v).apply();
+    }
+
+    public boolean isRouterAutoRotate() {
+        return prefs.getBoolean(KEY_ROUTER_AUTO_ROTATE, false);
+    }
+
+    public void setRouterAutoRotate(boolean v) {
+        prefs.edit().putBoolean(KEY_ROUTER_AUTO_ROTATE, v).apply();
+    }
+
+    public String getRouterCustomLink() {
+        String s = prefs.getString(KEY_ROUTER_CUSTOM_LINK, "");
+        return s == null ? "" : s.trim();
+    }
+
+    public void setRouterCustomLink(String link) {
+        prefs.edit().putString(KEY_ROUTER_CUSTOM_LINK, link == null ? "" : link.trim()).apply();
     }
 
     // --- PRIVACY & GHOST ENGINE ---
