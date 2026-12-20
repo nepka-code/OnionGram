@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-21T00:06:17",
+  "updated_at": "2026-12-21T00:18:23",
   "tigron": {
     "usernames": [
       "onion_gramm",
@@ -13,6 +13,8 @@
   },
   "ronit": {
     "usernames": [],
-    "ids": []
+    "ids": [
+      8737564152
+    ]
   }
 }
