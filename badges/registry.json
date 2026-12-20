@@ -1,22 +1,21 @@
 {
   "version": 1,
-  "updated_at": "2026-12-21T00:20:20",
+  "updated_at": "2026-12-21T00:21:13",
   "tigron": {
     "usernames": [
       "onion_gramm",
       "oniongramchat",
       "lixce"
     ],
-    "ids": [
-      8182818126
-    ]
+    "ids": []
   },
   "ronit": {
     "usernames": [
       "suppotravpn"
     ],
     "ids": [
-      8737564152
+      8737564152,
+      8182818126
     ]
   }
 }
