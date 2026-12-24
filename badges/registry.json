@@ -1,18 +1,23 @@
 {
-  "version": 1,
-  "updated_at": "2026-12-22T23:59:33",
-  "tigron": {
+  "version": 2,
+  "updated_at": "2026-12-24T13:30:00",
+  "ronit": {
     "usernames": [
       "onion_gramm",
       "oniongramchat",
-      "lixce",
-      "spark_searchrobot"
+      "lixce"
     ],
     "ids": [
       1004320976857
     ]
   },
-  "ronit": {
+  "spark": {
+    "usernames": [
+      "spark_searchrobot"
+    ],
+    "ids": []
+  },
+  "swifft": {
     "usernames": [
       "suppotravpn"
     ],
