@@ -66,6 +66,7 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
     private ValueAnimator animator;
     private float tick = 0f;
     private long lastFrameNs = 0L;
+    private float cachedNebulaR = -1f;
 
     public static SparkStarfieldView attachIfEnabled(FrameLayout rootOverlay, OnionTheme theme) {
         if (rootOverlay == null || theme == null) return null;
@@ -207,14 +208,14 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(a -> {
                 long now = System.nanoTime();
-                long minIntervalNs = opaqueBackground ? 20_000_000L : 33_000_000L; // ~50fps screen, ~30fps chat overlay
+                long minIntervalNs = opaqueBackground ? 28_000_000L : 50_000_000L; // ~35fps screen, ~20fps chat overlay (GPU-safe!)
                 if (now - lastFrameNs < minIntervalNs) return;
                 lastFrameNs = now;
 
+                int count = opaqueBackground ? PARTICLE_COUNT : 44;
                 tick += 0.048f;
                 if (winterMode) {
-                    // Snow falls gently downward with sinusoidal wind sway
-                    for (int i = 0; i < PARTICLE_COUNT; i++) {
+                    for (int i = 0; i < count; i++) {
                         sy[i] += sv[i] * 1.45f;
                         sx[i] += (float) Math.sin(tick * 0.8f + sp[i]) * 0.00055f;
                         if (sy[i] > 1.03f) {
@@ -225,8 +226,7 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
                         if (sx[i] > 1f) sx[i] -= 1f;
                     }
                 } else {
-                    // Spark stars drift gently upward
-                    for (int i = 0; i < PARTICLE_COUNT; i++) {
+                    for (int i = 0; i < count; i++) {
                         sy[i] -= sv[i];
                         sx[i] += sv[i] * 0.22f;
                         if (sy[i] < 0f) sy[i] += 1f;
@@ -294,8 +294,9 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
                 canvas.drawColor(0xFF000000);
             }
             float alphaScale = opaqueBackground ? 0.95f : 0.72f;
+            int count = opaqueBackground ? PARTICLE_COUNT : 44;
             flakePaint.setStrokeWidth(1.1f * d);
-            for (int i = 0; i < PARTICLE_COUNT; i++) {
+            for (int i = 0; i < count; i++) {
                 float x = sx[i] * w;
                 float y = sy[i] * h;
                 float r = sr[i] * d;
@@ -322,18 +323,25 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
         if (opaqueBackground) {
             canvas.drawColor(lightStars ? 0xFFF2F2F7 : 0xFF000000);
             if (!lightStars) {
-                // Ultra-subtle monochrome silver light gradient so Liquid Glass refracts smoothly without color mud
+                // Cached zero-allocation monochrome light gradient translated on canvas
                 float ox = w * (0.50f + (float) Math.sin(tick * 0.16f) * 0.08f);
                 float oy = h * (0.28f + (float) Math.cos(tick * 0.14f) * 0.06f);
-                nebulaPaint.setStyle(Paint.Style.FILL);
-                nebulaPaint.setShader(new RadialGradient(ox, oy, w * 0.65f, 0x16FFFFFF, 0x00000000, Shader.TileMode.CLAMP));
-                canvas.drawCircle(ox, oy, w * 0.65f, nebulaPaint);
-                nebulaPaint.setShader(null);
+                float rad = Math.max(16f, w * 0.65f);
+                if (Math.abs(rad - cachedNebulaR) > 2f) {
+                    cachedNebulaR = rad;
+                    nebulaPaint.setStyle(Paint.Style.FILL);
+                    nebulaPaint.setShader(new RadialGradient(0f, 0f, rad, 0x16FFFFFF, 0x00000000, Shader.TileMode.CLAMP));
+                }
+                canvas.save();
+                canvas.translate(ox, oy);
+                canvas.drawCircle(0f, 0f, rad, nebulaPaint);
+                canvas.restore();
             }
         }
 
         float alphaScale = opaqueBackground ? (lightStars ? 0.42f : 1.0f) : 0.65f;
-        for (int i = 0; i < PARTICLE_COUNT; i++) {
+        int count = opaqueBackground ? PARTICLE_COUNT : 44;
+        for (int i = 0; i < count; i++) {
             float twinkle = 0.40f + 0.60f * (float) Math.sin(tick + sp[i]);
             int alpha = Math.max(24, Math.min(255, (int) (twinkle * 240 * alphaScale)));
             int c = lightStars ? 0xFF18181B : sc[i];
@@ -373,33 +381,36 @@ public final class SparkStarfieldView extends View implements OnionLiquidGlass.B
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        int w = getWidth();
-        int h = getHeight();
-        if (w <= 0 || h <= 0) return;
+        if (canvas == null) return;
+        try {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
 
-        float d = getResources().getDisplayMetrics().density;
-        drawAtmosphericScene(canvas, w, h, d);
+            float d = getResources().getDisplayMetrics().density;
+            drawAtmosphericScene(canvas, w, h, d);
 
-        // Update 1/3-res offscreen backdrop bitmap so AGSL Liquid Glass cards refract live stars & nebulae
-        if (opaqueBackground && OnionLiquidGlass.isAgslSupported()) {
-            int bw = Math.max(16, Math.round(w * BACKDROP_SCALE));
-            int bh = Math.max(16, Math.round(h * BACKDROP_SCALE));
-            if (backdropBmp == null || backdropBmp.isRecycled() || backdropBmp.getWidth() != bw || backdropBmp.getHeight() != bh) {
-                if (backdropBmp != null && !backdropBmp.isRecycled()) backdropBmp.recycle();
-                try {
-                    backdropBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
-                    backdropCanvas = new Canvas(backdropBmp);
-                } catch (Throwable ignored) {
-                    backdropBmp = null;
-                    backdropCanvas = null;
+            // Update 1/3-res offscreen backdrop bitmap so AGSL Liquid Glass cards refract live stars & nebulae
+            if (opaqueBackground && OnionLiquidGlass.isAgslSupported()) {
+                int bw = Math.max(16, Math.round(w * BACKDROP_SCALE));
+                int bh = Math.max(16, Math.round(h * BACKDROP_SCALE));
+                if (backdropBmp == null || backdropBmp.isRecycled() || backdropBmp.getWidth() != bw || backdropBmp.getHeight() != bh) {
+                    if (backdropBmp != null && !backdropBmp.isRecycled()) backdropBmp.recycle();
+                    try {
+                        backdropBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+                        backdropCanvas = new Canvas(backdropBmp);
+                    } catch (Throwable ignored) {
+                        backdropBmp = null;
+                        backdropCanvas = null;
+                    }
+                }
+                if (backdropCanvas != null) {
+                    drawAtmosphericScene(backdropCanvas, bw, bh, d * BACKDROP_SCALE);
+                    if (onBackdropFrame != null) {
+                        onBackdropFrame.run();
+                    }
                 }
             }
-            if (backdropCanvas != null) {
-                drawAtmosphericScene(backdropCanvas, bw, bh, d * BACKDROP_SCALE);
-                if (onBackdropFrame != null) {
-                    onBackdropFrame.run();
-                }
-            }
-        }
+        } catch (Throwable ignored) {}
     }
 }

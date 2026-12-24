@@ -18,8 +18,9 @@ import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 
 /**
- * Custom 60/120fps animated intro hero for OnionGram featuring the new textured squircle logo,
- * smooth levitation, breathing glow aura, rotating Tor/Onion orbital rings, and speed particles.
+ * 100% hardware-accelerated (RenderNode/iBlur3 safe!) animated intro & settings hero for onionGram:
+ * Displays the original textured onionGram squircle cover (intro_ayugram_logo) with smooth levitation,
+ * breathing ambient aura, rotating orbital rings, floating silver particles, and crisp glass rim.
  */
 public final class OnionIntroView extends View {
 
@@ -27,16 +28,22 @@ public final class OnionIntroView extends View {
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ringPaint2 = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint particlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dropShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fallbackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final RectF logoRect = new RectF();
+    private final RectF arcRect1 = new RectF();
+    private final RectF arcRect2 = new RectF();
     private final Path clipPath = new Path();
     private Bitmap logoBitmap;
 
+    private float cachedAuraR = -1f;
+    private float cachedShadowR = -1f;
     private ValueAnimator animator;
     private float phase = 0f;
+    private long lastFrameNs = 0L;
 
     public static void attach(FrameLayout container) {
         if (container == null) return;
@@ -56,8 +63,7 @@ public final class OnionIntroView extends View {
 
     public OnionIntroView(Context context) {
         super(context);
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
-
+        // Hardware-safe layer (NO LAYER_TYPE_SOFTWARE / NO setShadowLayer so BasePreferencesActivity RenderNode never crashes!)
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeCap(Paint.Cap.ROUND);
 
@@ -86,6 +92,9 @@ public final class OnionIntroView extends View {
             animator.setRepeatCount(ValueAnimator.INFINITE);
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(a -> {
+                long now = System.nanoTime();
+                if (now - lastFrameNs < 24_000_000L) return;
+                lastFrameNs = now;
                 phase = (Float) a.getAnimatedValue();
                 invalidate();
             });
@@ -116,86 +125,106 @@ public final class OnionIntroView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float w = getWidth();
-        float h = getHeight();
-        if (w <= 0 || h <= 0) return;
+        if (canvas == null) return;
+        try {
+            float w = getWidth();
+            float h = getHeight();
+            if (w <= 0f || h <= 0f) return;
 
-        float d = getResources().getDisplayMetrics().density;
-        float cx = w * 0.5f;
-        float cy = h * 0.5f;
+            float d = getResources().getDisplayMetrics().density;
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
 
-        // Smooth levitation & gentle breathing scale
-        float bobY = (float) Math.sin(phase) * 6.5f * d;
-        float pulse = 0.5f + 0.5f * (float) Math.sin(phase * 2f);
-        float logoSize = Math.min(w, h) * 0.62f;
-        float half = logoSize * 0.5f;
-        float corner = logoSize * 0.25f;
+            float bobY = (float) Math.sin(phase) * 6.0f * d;
+            float pulse = 0.5f + 0.5f * (float) Math.sin(phase * 2f);
+            float logoSize = Math.min(w, h) * 0.62f;
+            float half = logoSize * 0.5f;
+            float corner = logoSize * 0.25f;
 
-        // 1. Neutral monochrome breathing ambient glow behind real textured OnionGram icon
-        float auraR = half * (1.36f + 0.10f * pulse);
-        glowPaint.setShader(new RadialGradient(
-                cx, cy + bobY, auraR,
-                new int[]{0x38E4E4E7, 0x16A1A1AA, 0x00000000},
-                new float[]{0.0f, 0.56f, 1.0f},
-                Shader.TileMode.CLAMP
-        ));
-        canvas.drawCircle(cx, cy + bobY, auraR, glowPaint);
+            // 1. Breathing ambient glow (cached RadialGradient — zero per-frame allocations)
+            float auraR = Math.max(8f, half * 1.40f);
+            if (Math.abs(auraR - cachedAuraR) > 1f) {
+                cachedAuraR = auraR;
+                glowPaint.setShader(new RadialGradient(
+                        0f, 0f, auraR,
+                        new int[]{0x38E4E4E7, 0x16A1A1AA, 0x00000000},
+                        new float[]{0.0f, 0.56f, 1.0f},
+                        Shader.TileMode.CLAMP
+                ));
+            }
+            canvas.save();
+            canvas.translate(cx, cy + bobY);
+            float auraScale = 0.96f + 0.08f * pulse;
+            canvas.scale(auraScale, auraScale);
+            canvas.drawCircle(0f, 0f, auraR, glowPaint);
+            canvas.restore();
 
-        // 2. Two clean monochrome orbital rings
-        float ringR1 = half * 1.24f;
-        ringPaint.setStrokeWidth(1.5f * d);
-        ringPaint.setColor(0x30E4E4E7);
-        canvas.save();
-        canvas.rotate((float) Math.toDegrees(phase), cx, cy + bobY);
-        RectF r1 = new RectF(cx - ringR1, cy + bobY - ringR1, cx + ringR1, cy + bobY + ringR1);
-        canvas.drawArc(r1, -30f, 130f, false, ringPaint);
-        canvas.drawArc(r1, 150f, 110f, false, ringPaint);
-        canvas.restore();
+            // 2. Two clean monochrome orbital rings
+            float ringR1 = half * 1.24f;
+            ringPaint.setStrokeWidth(1.5f * d);
+            ringPaint.setColor(0x30E4E4E7);
+            canvas.save();
+            canvas.rotate((float) Math.toDegrees(phase), cx, cy + bobY);
+            arcRect1.set(cx - ringR1, cy + bobY - ringR1, cx + ringR1, cy + bobY + ringR1);
+            canvas.drawArc(arcRect1, -30f, 130f, false, ringPaint);
+            canvas.drawArc(arcRect1, 150f, 110f, false, ringPaint);
+            canvas.restore();
 
-        float ringR2 = half * 1.38f;
-        ringPaint2.setStrokeWidth(1.1f * d);
-        ringPaint2.setColor(0x20A1A1AA);
-        canvas.save();
-        canvas.rotate((float) -Math.toDegrees(phase * 0.7f), cx, cy + bobY);
-        RectF r2 = new RectF(cx - ringR2, cy + bobY - ringR2, cx + ringR2, cy + bobY + ringR2);
-        canvas.drawArc(r2, 20f, 90f, false, ringPaint2);
-        canvas.drawArc(r2, 210f, 80f, false, ringPaint2);
-        canvas.restore();
+            float ringR2 = half * 1.38f;
+            ringPaint2.setStrokeWidth(1.1f * d);
+            ringPaint2.setColor(0x20A1A1AA);
+            canvas.save();
+            canvas.rotate((float) -Math.toDegrees(phase * 0.7f), cx, cy + bobY);
+            arcRect2.set(cx - ringR2, cy + bobY - ringR2, cx + ringR2, cy + bobY + ringR2);
+            canvas.drawArc(arcRect2, 20f, 90f, false, ringPaint2);
+            canvas.drawArc(arcRect2, 210f, 80f, false, ringPaint2);
+            canvas.restore();
 
-        // 3. Neutral silver-white floating light particles
-        for (int i = 0; i < 6; i++) {
-            float t = ((phase / (float) (Math.PI * 2.0)) + i / 6f) % 1f;
-            float px = cx - half * (0.6f + t * 0.85f) + (i % 3) * 14f * d;
-            float py = cy + bobY + half * (0.55f + t * 0.75f) - (i % 2) * 12f * d;
-            int alpha = (int) (Math.sin(t * Math.PI) * 135);
-            particlePaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 228, 228, 231));
-            canvas.drawCircle(px, py, (1.6f + (i % 2)) * d, particlePaint);
-        }
+            // 3. Neutral silver-white floating light particles
+            for (int i = 0; i < 6; i++) {
+                float t = ((phase / (float) (Math.PI * 2.0)) + i / 6f) % 1f;
+                float px = cx - half * (0.6f + t * 0.85f) + (i % 3) * 14f * d;
+                float py = cy + bobY + half * (0.55f + t * 0.75f) - (i % 2) * 12f * d;
+                int alpha = (int) (Math.sin(t * Math.PI) * 135);
+                particlePaint.setColor(Color.argb(Math.max(0, Math.min(255, alpha)), 228, 228, 231));
+                canvas.drawCircle(px, py, (1.6f + (i % 2)) * d, particlePaint);
+            }
 
-        // 4. Soft elevation shadow underneath
-        shadowPaint.setColor(0x38000000);
-        shadowPaint.setShadowLayer(16f * d, 0f, 10f * d, 0x44000000);
-        logoRect.set(cx - half, cy + bobY - half, cx + half, cy + bobY + half);
-        canvas.drawRoundRect(logoRect, corner, corner, shadowPaint);
+            // 4. Hardware-safe soft drop shadow underneath squircle
+            float shR = Math.max(8f, half * 1.18f);
+            if (Math.abs(shR - cachedShadowR) > 1f) {
+                cachedShadowR = shR;
+                dropShadowPaint.setShader(new RadialGradient(
+                        0f, 0f, shR,
+                        new int[]{0x55000000, 0x22000000, 0x00000000},
+                        new float[]{0f, 0.65f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+            }
+            canvas.save();
+            canvas.translate(cx, cy + bobY + 8f * d);
+            canvas.drawCircle(0f, 0f, shR, dropShadowPaint);
+            canvas.restore();
 
-        // 5. Crisp new OnionGram squircle artwork
-        canvas.save();
-        clipPath.reset();
-        clipPath.addRoundRect(logoRect, corner, corner, Path.Direction.CW);
-        canvas.clipPath(clipPath);
-        if (logoBitmap != null && !logoBitmap.isRecycled()) {
-            canvas.drawBitmap(logoBitmap, null, logoRect, bmpPaint);
-        } else {
-            Paint fb = new Paint(Paint.ANTI_ALIAS_FLAG);
-            fb.setShader(new LinearGradient(
-                    logoRect.left, logoRect.top, logoRect.right, logoRect.bottom,
-                    0xFF3E3F44, 0xFF17181B, Shader.TileMode.CLAMP));
-            canvas.drawRect(logoRect, fb);
-        }
-        canvas.restore();
+            // 5. Original textured onionGram squircle artwork
+            logoRect.set(cx - half, cy + bobY - half, cx + half, cy + bobY + half);
+            canvas.save();
+            clipPath.reset();
+            clipPath.addRoundRect(logoRect, corner, corner, Path.Direction.CW);
+            canvas.clipPath(clipPath);
+            if (logoBitmap != null && !logoBitmap.isRecycled()) {
+                canvas.drawBitmap(logoBitmap, null, logoRect, bmpPaint);
+            } else {
+                fallbackPaint.setShader(new LinearGradient(
+                        logoRect.left, logoRect.top, logoRect.right, logoRect.bottom,
+                        0xFF3E3F44, 0xFF17181B, Shader.TileMode.CLAMP));
+                canvas.drawRect(logoRect, fallbackPaint);
+            }
+            canvas.restore();
 
-        // 6. Subtle glass rim highlight
-        borderPaint.setStrokeWidth(1.4f * d);
-        canvas.drawRoundRect(logoRect, corner, corner, borderPaint);
+            // 6. Subtle glass rim highlight
+            borderPaint.setStrokeWidth(1.4f * d);
+            canvas.drawRoundRect(logoRect, corner, corner, borderPaint);
+        } catch (Throwable ignored) {}
     }
 }

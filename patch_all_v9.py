@@ -304,12 +304,12 @@ def patch_ayu_infra_smali():
     txt = open(path, "r", encoding="utf-8").read().replace("\r\n", "\n")
     orig = txt
 
-    # 1. Replace getAppVersion() -> "2.0.0" and getVersionString() -> "onionGram 2.0.0"
+    # 1. Replace getAppVersion() -> "3.0.0" and getVersionString() -> "onionGram 3.0.0"
     app_ver_re = re.compile(r"\.method public static getAppVersion\(\)Ljava/lang/String;[\s\S]*?\.end method")
     clean_app_ver = (
         ".method public static getAppVersion()Ljava/lang/String;\n"
         "    .registers 1\n\n"
-        '    const-string v0, "2.0.0"\n\n'
+        '    const-string v0, "3.0.0"\n\n'
         "    return-object v0\n"
         ".end method"
     )
@@ -320,7 +320,7 @@ def patch_ayu_infra_smali():
     clean_ver_str = (
         ".method public static getVersionString()Ljava/lang/String;\n"
         "    .registers 1\n\n"
-        '    const-string v0, "onionGram 2.0.0"\n\n'
+        '    const-string v0, "onionGram 3.0.0"\n\n'
         "    return-object v0\n"
         ".end method"
     )

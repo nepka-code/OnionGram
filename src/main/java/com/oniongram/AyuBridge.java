@@ -112,12 +112,16 @@ public final class AyuBridge {
     }
 
     /**
-     * Syncs OnionGram Liquid Glass with Telegram/exteraGram's native GPU blur & glass chrome:
-     * ForceBlur, GlassMessageMenu, GlassOutlineStyle.GLARE, SharedConfig.useNewBlur, and chatBlur.
+     * Syncs OnionGram Liquid Glass with Telegram/exteraGram's SAFE glass chrome:
+     * GlassMessageMenu, NewChatHeaderStyle, and GlassOutlineStyle.GLARE.
+     * IMPORTANT: Does NOT override ForceBlur / SharedConfig.useNewBlur, because forcing
+     * RenderNode/RenderEffect blur on incompatible GPU drivers crashes RenderThread while
+     * typing, scrolling channels, or opening BasePreferencesActivity!
      */
     public static void applyTelegramLiquidGlass(Context context, boolean enabled) {
         try {
-            setExteraBoolean("setForceBlur", enabled);
+            // Ensure ForceBlur is NOT forced on if it was left enabled by an older build
+            setExteraBoolean("setForceBlur", false);
             setExteraBoolean("setGlassMessageMenu", enabled);
             setExteraBoolean("setNewChatHeaderStyle", enabled);
             try {
@@ -126,29 +130,6 @@ public final class AyuBridge {
                 Object styleVal = Enum.valueOf((Class) styleCls, enabled ? "GLARE" : "HIDDEN");
                 Method setStyle = cfgClass.getMethod("setGlassOutlineStyle", styleCls);
                 setStyle.invoke(null, styleVal);
-            } catch (Throwable ignored) {
-            }
-            try {
-                Class<?> sc = Class.forName("org.telegram.messenger.SharedConfig");
-                try {
-                    Field fNew = sc.getField("useNewBlur");
-                    fNew.setBoolean(null, enabled);
-                } catch (Throwable ignored) {
-                }
-                try {
-                    Field fPhoto = sc.getField("photoViewerBlur");
-                    fPhoto.setBoolean(null, enabled);
-                } catch (Throwable ignored) {
-                }
-                try {
-                    Method isBlur = sc.getMethod("chatBlurEnabled");
-                    Object cur = isBlur.invoke(null);
-                    if (cur instanceof Boolean && ((Boolean) cur) != enabled) {
-                        Method toggle = sc.getMethod("toggleChatBlur");
-                        toggle.invoke(null);
-                    }
-                } catch (Throwable ignored) {
-                }
             } catch (Throwable ignored) {
             }
         } catch (Throwable ignored) {

@@ -10,7 +10,7 @@ public class OnionConfig {
     public static final String CHANNEL_URL = "https://t.me/onion_gramm";
     public static final String CHAT_USERNAME = "@oniongramchat";
     public static final String CHAT_URL = "https://t.me/oniongramchat";
-    public static final String VERSION_LABEL = "2.0.0";
+    public static final String VERSION_LABEL = "3.0.0";
 
     // Tor Browser & Proxy Settings
     public static final String KEY_TOR_ENABLED = "tor_routing_enabled";
@@ -33,6 +33,17 @@ public class OnionConfig {
     public static final String KEY_LG_FRESNEL = "lg_fresnel";
     public static final String KEY_LG_Z_RADIUS = "lg_z_radius";
     public static final String KEY_LG_BEVEL_MODE = "lg_bevel_mode";
+    public static final String KEY_LG_DEFAULTS_VER = "lg_defaults_ver";
+    public static final String KEY_REPOSTS_PRIVACY = "onion_reposts_privacy";
+    public static final String KEY_PHOTO_AMBIENT_GLOW = "onion_photo_ambient_glow";
+    public static final String KEY_FREE_BADGE_STYLE = "onion_free_badge_style";
+    public static final String KEY_PROFILE_BACKDROP = "onion_profile_backdrop";
+    public static final String KEY_CLOUD_SYNC_ENABLED = "onion_cloud_sync_enabled";
+    public static final String KEY_UPDATER_SKIP_TAG = "onion_updater_skip_tag";
+    public static final String KEY_UPDATER_LAST_CHECK = "onion_updater_last_check";
+    public static final String KEY_ROUTER_WHITELIST_MODE = "router_whitelist_mode";
+    public static final String KEY_ROUTER_WHITELIST_SNI = "router_whitelist_sni";
+    public static final String KEY_ROUTER_NET_AUTO_SWITCH = "router_net_auto_switch";
     public static final String KEY_UI_ACCENT_COLOR = "ui_accent_color";
     public static final String KEY_UI_CARD_RADIUS = "ui_card_radius";
     public static final String KEY_UI_FONT_SIZE = "ui_font_size";
@@ -86,6 +97,20 @@ public class OnionConfig {
     private OnionConfig(Context context) {
         Context appCtx = context.getApplicationContext();
         this.prefs = (appCtx != null ? appCtx : context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.getInt(KEY_LG_DEFAULTS_VER, 0) < 2) {
+            prefs.edit()
+                    .putBoolean(KEY_UI_LIQUID_GLASS, true)
+                    .putFloat(KEY_LG_REFRACTION, 1.60f)
+                    .putFloat(KEY_LG_BLUR, 0.0f)
+                    .putFloat(KEY_LG_CHROMA, 0.30f)
+                    .putFloat(KEY_LG_EDGE_HIGHLIGHT, 0.0f)
+                    .putFloat(KEY_LG_SPECULAR, 0.0f)
+                    .putFloat(KEY_LG_FRESNEL, 0.46f)
+                    .putInt(KEY_LG_Z_RADIUS, 22)
+                    .putInt(KEY_LG_BEVEL_MODE, 0)
+                    .putInt(KEY_LG_DEFAULTS_VER, 2)
+                    .apply();
+        }
     }
 
     public static OnionConfig getInstance(Context context) {
@@ -204,7 +229,7 @@ public class OnionConfig {
     }
 
     public float getLgRefraction() {
-        return prefs.getFloat(KEY_LG_REFRACTION, 0.78f);
+        return prefs.getFloat(KEY_LG_REFRACTION, 1.60f);
     }
 
     public void setLgRefraction(float v) {
@@ -212,7 +237,7 @@ public class OnionConfig {
     }
 
     public float getLgBlur() {
-        return prefs.getFloat(KEY_LG_BLUR, 0.28f);
+        return prefs.getFloat(KEY_LG_BLUR, 0.0f);
     }
 
     public void setLgBlur(float v) {
@@ -220,7 +245,7 @@ public class OnionConfig {
     }
 
     public float getLgChroma() {
-        return prefs.getFloat(KEY_LG_CHROMA, 0.08f);
+        return prefs.getFloat(KEY_LG_CHROMA, 0.30f);
     }
 
     public void setLgChroma(float v) {
@@ -228,7 +253,7 @@ public class OnionConfig {
     }
 
     public float getLgEdgeHighlight() {
-        return prefs.getFloat(KEY_LG_EDGE_HIGHLIGHT, 0.28f);
+        return prefs.getFloat(KEY_LG_EDGE_HIGHLIGHT, 0.0f);
     }
 
     public void setLgEdgeHighlight(float v) {
@@ -236,7 +261,7 @@ public class OnionConfig {
     }
 
     public float getLgSpecular() {
-        return prefs.getFloat(KEY_LG_SPECULAR, 0.30f);
+        return prefs.getFloat(KEY_LG_SPECULAR, 0.0f);
     }
 
     public void setLgSpecular(float v) {
@@ -244,7 +269,7 @@ public class OnionConfig {
     }
 
     public float getLgFresnel() {
-        return prefs.getFloat(KEY_LG_FRESNEL, 1.05f);
+        return prefs.getFloat(KEY_LG_FRESNEL, 0.46f);
     }
 
     public void setLgFresnel(float v) {
@@ -252,7 +277,7 @@ public class OnionConfig {
     }
 
     public int getLgZRadius() {
-        return prefs.getInt(KEY_LG_Z_RADIUS, 24);
+        return prefs.getInt(KEY_LG_Z_RADIUS, 22);
     }
 
     public void setLgZRadius(int v) {
@@ -265,6 +290,126 @@ public class OnionConfig {
 
     public void setLgBevelMode(int mode) {
         prefs.edit().putInt(KEY_LG_BEVEL_MODE, mode == 1 ? 1 : 0).apply();
+    }
+
+    // --- REPOSTS PRIVACY (0 = Все, 1 = Контакты, 2 = Никто) ---
+    public int getRepostsPrivacy() {
+        int v = prefs.getInt(KEY_REPOSTS_PRIVACY, 0);
+        return (v < 0 || v > 2) ? 0 : v;
+    }
+
+    public void setRepostsPrivacy(int mode) {
+        prefs.edit().putInt(KEY_REPOSTS_PRIVACY, (mode < 0 || mode > 2) ? 0 : mode).apply();
+    }
+
+    public String getRepostsPrivacyLabel() {
+        switch (getRepostsPrivacy()) {
+            case 1: return "Контакты";
+            case 2: return "Никто";
+            default: return "Все";
+        }
+    }
+
+    // --- PHOTO / VIDEO AMBIENT EDGE COLOR GLOW ---
+    public boolean isPhotoAmbientGlowEnabled() {
+        return prefs.getBoolean(KEY_PHOTO_AMBIENT_GLOW, true);
+    }
+
+    public void setPhotoAmbientGlowEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_PHOTO_AMBIENT_GLOW, enabled).apply();
+    }
+
+    // --- FREE PROFILE BADGE ("none", "snow", "star", "crystal", "bolt", "moon", "flame") ---
+    public String getFreeBadgeStyle() {
+        String s = prefs.getString(KEY_FREE_BADGE_STYLE, "none");
+        return (s == null || s.trim().isEmpty()) ? "none" : s.trim();
+    }
+
+    public void setFreeBadgeStyle(String style) {
+        prefs.edit().putString(KEY_FREE_BADGE_STYLE, (style == null || style.isEmpty()) ? "none" : style).apply();
+    }
+
+    public String getFreeBadgeLabel() {
+        String s = getFreeBadgeStyle();
+        if ("snow".equals(s)) return "Снежинка";
+        if ("star".equals(s)) return "Звезда";
+        if ("crystal".equals(s)) return "Кристалл";
+        if ("bolt".equals(s)) return "Молния";
+        if ("moon".equals(s)) return "Луна";
+        if ("flame".equals(s)) return "Искра";
+        return "Нет";
+    }
+
+    // --- ANIMATED PROFILE HEADER BACKDROP ("spark", "winter", "aurora", "nebula", "matrix", "none") ---
+    public String getProfileBackdropStyle() {
+        String s = prefs.getString(KEY_PROFILE_BACKDROP, "spark");
+        return (s == null || s.trim().isEmpty()) ? "none" : s.trim();
+    }
+
+    public void setProfileBackdropStyle(String style) {
+        prefs.edit().putString(KEY_PROFILE_BACKDROP, (style == null || style.isEmpty()) ? "none" : style).apply();
+    }
+
+    public String getProfileBackdropLabel() {
+        String s = getProfileBackdropStyle();
+        if ("spark".equals(s)) return "Звёздная пыль";
+        if ("winter".equals(s)) return "Зимний снег";
+        if ("aurora".equals(s)) return "Северное сияние";
+        if ("nebula".equals(s)) return "Туманность";
+        if ("matrix".equals(s)) return "Кибер-поток";
+        return "Выкл";
+    }
+
+    // --- CLOUD SYNC (Badges + Profile Backdrops + Reposts between onionGram users) ---
+    public boolean isCloudSyncEnabled() {
+        return prefs.getBoolean(KEY_CLOUD_SYNC_ENABLED, true);
+    }
+
+    public void setCloudSyncEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_CLOUD_SYNC_ENABLED, enabled).apply();
+    }
+
+    // --- IN-APP UPDATER ---
+    public String getSkippedUpdateTag() {
+        return prefs.getString(KEY_UPDATER_SKIP_TAG, "");
+    }
+
+    public void setSkippedUpdateTag(String tag) {
+        prefs.edit().putString(KEY_UPDATER_SKIP_TAG, tag != null ? tag : "").apply();
+    }
+
+    public long getLastUpdateCheckMs() {
+        return prefs.getLong(KEY_UPDATER_LAST_CHECK, 0L);
+    }
+
+    public void setLastUpdateCheckMs(long ms) {
+        prefs.edit().putLong(KEY_UPDATER_LAST_CHECK, ms).apply();
+    }
+
+    // --- ONIONROUTER WHITELIST BYPASS & NETWORK AUTO-SWITCH ---
+    public boolean isRouterWhitelistMode() {
+        return prefs.getBoolean(KEY_ROUTER_WHITELIST_MODE, true);
+    }
+
+    public void setRouterWhitelistMode(boolean enabled) {
+        prefs.edit().putBoolean(KEY_ROUTER_WHITELIST_MODE, enabled).apply();
+    }
+
+    public String getRouterWhitelistSni() {
+        String s = prefs.getString(KEY_ROUTER_WHITELIST_SNI, "auto");
+        return (s == null || s.trim().isEmpty()) ? "auto" : s.trim();
+    }
+
+    public void setRouterWhitelistSni(String sni) {
+        prefs.edit().putString(KEY_ROUTER_WHITELIST_SNI, (sni == null || sni.isEmpty()) ? "auto" : sni).apply();
+    }
+
+    public boolean isRouterNetAutoSwitch() {
+        return prefs.getBoolean(KEY_ROUTER_NET_AUTO_SWITCH, true);
+    }
+
+    public void setRouterNetAutoSwitch(boolean enabled) {
+        prefs.edit().putBoolean(KEY_ROUTER_NET_AUTO_SWITCH, enabled).apply();
     }
 
     public String getAccentColorHex() {

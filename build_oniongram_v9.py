@@ -120,15 +120,39 @@ def patch_locbin(raw):
 
 def compile_classes9_dex():
     t0 = time.time()
+    out_stubs = os.path.join(ROOT, "_classes_stubs_v9")
     out_cls = os.path.join(ROOT, "_classes_v9")
     out_dex = os.path.join(ROOT, "_dex_v9_c9")
-    if os.path.exists(out_cls):
-        shutil.rmtree(out_cls)
-    if os.path.exists(out_dex):
-        shutil.rmtree(out_dex)
-    os.makedirs(out_cls, exist_ok=True)
-    os.makedirs(out_dex, exist_ok=True)
+    for d in (out_stubs, out_cls, out_dex):
+        if os.path.exists(d):
+            shutil.rmtree(d)
+        os.makedirs(d, exist_ok=True)
 
+    # 1. Compile compile-only Telegram/exteraGram stubs (NOT packaged into classes9.dex!)
+    stub_files = sorted(glob.glob(os.path.join(ROOT, "_compile_stubs", "**", "*.java"), recursive=True))
+    ecj_cp = ANDROID_JAR
+    d8_libs = ["--lib", ANDROID_JAR]
+    if stub_files:
+        cmd_stubs = [
+            JAVA,
+            "-jar",
+            ECJ_JAR,
+            "-encoding",
+            "UTF-8",
+            "-1.8",
+            "-nowarn",
+            "-classpath",
+            ANDROID_JAR,
+            "-d",
+            out_stubs,
+        ] + stub_files
+        rs = subprocess.run(cmd_stubs, capture_output=True, text=True)
+        if rs.returncode != 0:
+            raise RuntimeError(f"ECJ stubs failed:\n{rs.stdout}\n{rs.stderr}")
+        ecj_cp = ANDROID_JAR + os.pathsep + out_stubs
+        d8_libs += ["--classpath", out_stubs]
+
+    # 2. Compile com/oniongram/** sources against Android + Telegram stubs
     java_files = sorted(glob.glob(os.path.join(ROOT, "src", "main", "java", "**", "*.java"), recursive=True))
     assert len(java_files) >= 10, f"Expected >=10 Java files, found {len(java_files)}"
 
@@ -141,7 +165,7 @@ def compile_classes9_dex():
         "-1.8",
         "-nowarn",
         "-classpath",
-        ANDROID_JAR,
+        ecj_cp,
         "-d",
         out_cls,
     ] + java_files
@@ -157,8 +181,7 @@ def compile_classes9_dex():
         "com.android.tools.r8.D8",
         "--min-api",
         "24",
-        "--lib",
-        ANDROID_JAR,
+    ] + d8_libs + [
         "--output",
         out_dex,
     ] + class_files
@@ -358,6 +381,26 @@ def package_and_sign(dex_dir, classes9_path, base_apk):
             zi.compress_type = zipfile.ZIP_DEFLATED
             zout.writestr(zi, replacements["classes9.dex"])
             deflated_count += 1
+
+        # Bundle Bob-rendered studio 3D PNG & 360-degree WebP turntable atlases under assets/onion_3d/
+        bob3d_dir = os.path.join(ROOT, "_bob_3d", "final")
+        if os.path.isdir(bob3d_dir):
+            packed_3d = 0
+            for fn in sorted(os.listdir(bob3d_dir)):
+                low = fn.lower()
+                if not (low.endswith(".png") or low.endswith(".webp")):
+                    continue
+                arc_name = f"assets/onion_3d/{fn}"
+                if arc_name in written:
+                    continue
+                zi = zipfile.ZipInfo(arc_name)
+                zi.date_time = (2026, 12, 24, 23, 20, 0)
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zout.writestr(zi, open(os.path.join(bob3d_dir, fn), "rb").read())
+                written.add(arc_name)
+                deflated_count += 1
+                packed_3d += 1
+            print(f"[OK] Bundled {packed_3d} Bob 3D studio assets (PNG + 360° WebP atlases) into assets/onion_3d/")
 
     print(f"[OK] Unsigned APK built ({os.path.getsize(unsigned_apk):,} B | STORED={stored_count}, DEFLATED={deflated_count})")
 

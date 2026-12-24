@@ -97,6 +97,7 @@ public class OnionGramPreferencesActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         config = OnionConfig.getInstance(this);
         buildWholeUi();
     }
@@ -117,33 +118,30 @@ public class OnionGramPreferencesActivity extends Activity {
         theme = OnionTheme.from(this);
 
         rootOverlay = new FrameLayout(this);
-        rootOverlay.setBackgroundColor(theme.spark ? 0xFF000000 : theme.bg);
+        rootOverlay.setBackgroundColor(theme.bg);
         theme.attachVisualBackdrop(rootOverlay);
 
         rootColumn = new LinearLayout(this);
         rootColumn.setOrientation(LinearLayout.VERTICAL);
 
-        // Floating transparent Top Header in exteraGram style (no opaque black bar)
+        // Native Telegram ActionBar header (exact 1:1 visual match with SettingsActivity / PrivacySettingsActivity)
         headerBar = new LinearLayout(this);
         headerBar.setOrientation(LinearLayout.HORIZONTAL);
         headerBar.setGravity(Gravity.CENTER_VERTICAL);
-        headerBar.setBackgroundColor(Color.TRANSPARENT);
-        headerBar.setPadding(theme.dp(14), theme.dp(10), theme.dp(14), theme.dp(8));
+        headerBar.setBackgroundColor(theme.headerBg);
+        headerBar.setPadding(theme.dp(8), theme.dp(8), theme.dp(16), theme.dp(8));
 
         headerBar.addView(theme.createCircleBackButton(this, this::handleBack));
 
         headerTitle = new TextView(this);
-        headerTitle.setText("");
+        headerTitle.setText("Настройки onionGram");
         headerTitle.setTextColor(theme.textPrimary);
-        headerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        headerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         headerTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        headerTitle.setGravity(Gravity.CENTER);
+        headerTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        headerTitle.setPadding(theme.dp(14), 0, 0, 0);
         headerTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         headerBar.addView(headerTitle);
-
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(theme.dp(42), theme.dp(42)));
-        headerBar.addView(spacer);
         rootColumn.addView(headerBar);
 
         // Main Screen Scroll
@@ -451,9 +449,13 @@ public class OnionGramPreferencesActivity extends Activity {
         subScroll.scrollTo(0, 0);
         if (animate) {
             subScroll.setAlpha(0f);
-            subScroll.setTranslationX(theme.dp(24));
-            subScroll.animate().alpha(1f).translationX(0f).setDuration(220).start();
-            animateChildrenCascade(subContainer);
+            subScroll.setTranslationX(theme.dp(36));
+            subScroll.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(200)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f))
+                    .start();
         }
     }
 
@@ -2028,14 +2030,20 @@ public class OnionGramPreferencesActivity extends Activity {
                 config.setFunstatToken(funstatTokenInput.getText().toString().trim());
             }
             currentRoute = ROUTE_MAIN;
-            headerTitle.setText("");
+            headerTitle.setText("Настройки onionGram");
             subScroll.setVisibility(View.GONE);
             mainScroll.setVisibility(View.VISIBLE);
             mainScroll.setAlpha(0f);
-            mainScroll.setTranslationX(-theme.dp(24));
-            mainScroll.animate().alpha(1f).translationX(0f).setDuration(200).start();
+            mainScroll.setTranslationX(-theme.dp(32));
+            mainScroll.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(190)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f))
+                    .start();
         } else {
             finish();
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         }
     }
 

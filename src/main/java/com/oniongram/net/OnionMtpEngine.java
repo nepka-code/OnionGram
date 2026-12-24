@@ -1,6 +1,10 @@
 package com.oniongram.net;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Handler;
 import android.os.Looper;
 import com.oniongram.AyuBridge;
@@ -105,9 +109,21 @@ public final class OnionMtpEngine {
 
     private static final String[] FEEDS = {
             "https://cdn.jsdelivr.net/gh/ALIILAPRO/MTProtoProxy@main/mtproto.txt",
+            "https://fastly.jsdelivr.net/gh/ALIILAPRO/MTProtoProxy@main/mtproto.txt",
+            "https://gcore.jsdelivr.net/gh/ALIILAPRO/MTProtoProxy@main/mtproto.txt",
             "https://cdn.jsdelivr.net/gh/SoliSpirit/mtproto@master/all_proxies.txt",
+            "https://fastly.jsdelivr.net/gh/SoliSpirit/mtproto@master/all_proxies.txt",
+            "https://cdn.jsdelivr.net/gh/hookzof/socks5_list@master/tg/mtproto.json",
             "https://raw.githubusercontent.com/ALIILAPRO/MTProtoProxy/main/mtproto.txt",
             "https://raw.githubusercontent.com/SoliSpirit/mtproto/master/all_proxies.txt",
+    };
+
+    // Domains commonly allowed even under strict RU ISP / mobile carrier whitelists
+    private static final String[] WHITELIST_DOMAINS = {
+            "gosuslugi.ru", "yandex.ru", "ya.ru", "vk.com", "ozon.ru", "wildberries.ru",
+            "sberbank.ru", "mail.ru", "tbank.ru", "kinopoisk.ru", "rutube.ru", "max.ru",
+            "rzd.ru", "avito.ru", "2gis.ru", "dzen.ru", "ok.ru", "rambler.ru", "yug-link.ru",
+            "api.ozon.ru", "cloudflare.com", "apple.com", "google.com", "microsoft.com",
     };
 
     private static final String[][] FALLBACK_SEEDS = {
@@ -159,12 +175,19 @@ public final class OnionMtpEngine {
     private volatile boolean tcpNoDelay = true;
     private volatile boolean prefer443 = false;
     private volatile boolean autoRotate = false;
+    private volatile boolean whitelistMode = true;
+    private volatile String whitelistSni = "auto";
+    private volatile boolean netAutoSwitch = true;
+    private volatile String activeNetworkType = "Сеть";
     private volatile Context appContextRef;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ExecutorService relayPool;
     private Runnable rotateTask;
     private Runnable watchdogTask;
+    private Runnable netRecoverTask;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private final AtomicBoolean netCallbackRegistered = new AtomicBoolean(false);
     private final AtomicInteger watchdogFails = new AtomicInteger(0);
 
     private OnionMtpEngine() {
@@ -180,6 +203,8 @@ public final class OnionMtpEngine {
     public int getPoolSize() { return verifiedPool.size(); }
     public int getPoolIndex() { return poolIndex; }
     public String getStatusText() { return statusText; }
+    public String getActiveNetworkType() { return activeNetworkType; }
+    public boolean isWhitelistMode() { return whitelistMode; }
 
     public List<Node> getVerifiedPoolSnapshot() {
         List<Node> p = verifiedPool;
@@ -227,6 +252,13 @@ public final class OnionMtpEngine {
         this.tcpNoDelay = cfg.isRouterTcpNoDelay();
         this.prefer443 = cfg.isRouterPrefer443();
         this.autoRotate = cfg.isRouterAutoRotate();
+        this.whitelistMode = cfg.isRouterWhitelistMode();
+        this.whitelistSni = cfg.getRouterWhitelistSni();
+        this.netAutoSwitch = cfg.isRouterNetAutoSwitch();
+        if (this.whitelistMode) {
+            this.prefer443 = true; // Strict port-443 priority in Whitelist Bypass mode
+        }
+        updateNetworkMonitor(app);
         scheduleAutoRotateIfNeeded();
     }
 
@@ -238,7 +270,7 @@ public final class OnionMtpEngine {
         final Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
         syncConfig(app);
         this.statusText = "Поиск и криптопроверка Fake-TLS узлов...";
-        appendLog("Запуск onionRouter (порт " + localPort + ", DPI=" + dpiMode + ", HMAC=" + strictHmac + ", 443=" + prefer443 + ")");
+        appendLog("Запуск onionRouter (порт " + localPort + ", DPI=" + dpiMode + ", Whitelist=" + whitelistMode + ", SNI=" + whitelistSni + ", AutoNet=" + netAutoSwitch + ")");
 
         new Thread(() -> {
             try {
@@ -585,6 +617,7 @@ public final class OnionMtpEngine {
         running.set(false);
         starting.set(false);
         cancelAutoRotate();
+        unregisterNetworkMonitor();
         try {
             if (serverSocket != null) serverSocket.close();
         } catch (Throwable ignored) {}
@@ -636,11 +669,131 @@ public final class OnionMtpEngine {
                     }, "OnionRouterWatchdog").start();
                 }
                 if (running.get() && autoFailover) {
-                    mainHandler.postDelayed(watchdogTask, 45_000L);
+                    mainHandler.postDelayed(watchdogTask, whitelistMode ? 20_000L : 45_000L);
                 }
             };
-            mainHandler.postDelayed(watchdogTask, 45_000L);
+            mainHandler.postDelayed(watchdogTask, whitelistMode ? 20_000L : 45_000L);
         }
+    }
+
+    private void updateNetworkMonitor(final Context app) {
+        if (app == null) return;
+        if (!netAutoSwitch) {
+            unregisterNetworkMonitor();
+            return;
+        }
+        if (!netCallbackRegistered.compareAndSet(false, true)) return;
+        try {
+            final ConnectivityManager cm = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                netCallbackRegistered.set(false);
+                return;
+            }
+            activeNetworkType = detectTransportLabel(cm, cm.getActiveNetwork());
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    String nextType = detectTransportLabel(cm, network);
+                    String prev = activeNetworkType;
+                    activeNetworkType = nextType;
+                    if (running.get() && netAutoSwitch) {
+                        appendLog("Смена сети: " + prev + " -> " + nextType + " (авто-реконнект)");
+                        scheduleNetworkHandoff(app, nextType);
+                    }
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    if (running.get() && netAutoSwitch) {
+                        appendLog("Потеря текущей сети (" + activeNetworkType + "), ожидание восстановления...");
+                    }
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (caps == null) return;
+                    String t = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi"
+                            : (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "4G/LTE" : "Сеть");
+                    if (!t.equals(activeNetworkType)) {
+                        String prev = activeNetworkType;
+                        activeNetworkType = t;
+                        if (running.get() && netAutoSwitch) {
+                            appendLog("Переход " + prev + " -> " + t + " — проверка и подбор быстрого узла");
+                            scheduleNetworkHandoff(app, t);
+                        }
+                    }
+                }
+            };
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+            cm.registerNetworkCallback(req, networkCallback);
+        } catch (Throwable t) {
+            netCallbackRegistered.set(false);
+        }
+    }
+
+    private void unregisterNetworkMonitor() {
+        if (netRecoverTask != null) {
+            mainHandler.removeCallbacks(netRecoverTask);
+            netRecoverTask = null;
+        }
+        if (netCallbackRegistered.compareAndSet(true, false) && networkCallback != null && appContextRef != null) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) appContextRef.getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+            } catch (Throwable ignored) {}
+            networkCallback = null;
+        }
+    }
+
+    private void scheduleNetworkHandoff(final Context app, final String netLabel) {
+        if (netRecoverTask != null) mainHandler.removeCallbacks(netRecoverTask);
+        netRecoverTask = () -> {
+            if (!running.get() || !netAutoSwitch) return;
+            new Thread(() -> {
+                try {
+                    Node cur = activeNode;
+                    boolean curOk = false;
+                    long ms = 9999;
+                    if (cur != null) {
+                        long t0 = System.nanoTime();
+                        curOk = verifyFakeTlsRelay(cur.host, cur.port, cur.secret, 0);
+                        ms = (System.nanoTime() - t0) / 1_000_000L;
+                    }
+                    if (curOk && ms < 650) {
+                        AyuBridge.applyTelegramMtpProxy(app, "127.0.0.1", localPort, cur.secret);
+                        appendLog("Сеть " + netLabel + ": активный узел " + cur.host + " стабилен (" + ms + " мс)");
+                    } else {
+                        appendLog("Сеть " + netLabel + ": переподбор самого быстрого узла...");
+                        List<Node> fresh = discoverAndProbeNodes();
+                        if (!fresh.isEmpty() && running.get()) {
+                            verifiedPool = fresh;
+                            poolIndex = 0;
+                            activeNode = fresh.get(0);
+                            AyuBridge.applyTelegramMtpProxy(app, "127.0.0.1", localPort, activeNode.secret);
+                            statusText = "Активен (" + netLabel + ") • 127.0.0.1:" + localPort + " -> " + activeNode.host + " (" + activeNode.pingMs + " мс)";
+                            appendLog("Автопереключение (" + netLabel + "): " + activeNode.host + ":" + activeNode.port + " (" + activeNode.pingMs + " мс)");
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }, "OnionNetHandoff").start();
+        };
+        mainHandler.postDelayed(netRecoverTask, 1100L);
+    }
+
+    private static String detectTransportLabel(ConnectivityManager cm, Network net) {
+        try {
+            if (cm != null && net != null) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                if (caps != null) {
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "4G/LTE";
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+                }
+            }
+        } catch (Throwable ignored) {}
+        return "Сеть";
     }
 
     private void cancelAutoRotate() {
@@ -753,10 +906,20 @@ public final class OnionMtpEngine {
             boolean firstPacket = true;
             int n;
             while (running.get() && (n = cIn.read(buf)) > 0) {
-                if (firstPacket && dpiFragmentEnabled && !"off".equals(dpiMode) && n > 16) {
+                if (firstPacket && (dpiFragmentEnabled || whitelistMode) && !"off".equals(dpiMode) && n > 20) {
                     firstPacket = false;
-                    // Keep 5-byte TLS record header intact so relays never drop/stall!
-                    if ("aggressive".equals(dpiMode)) {
+                    // Keep 5-byte TLS record header intact so relays never drop/stall,
+                    // while splitting ClientHello across SNI boundaries to defeat strict DPI/whitelists!
+                    if (whitelistMode) {
+                        uOut.write(buf, 0, 5); uOut.flush();
+                        try { Thread.sleep(3); } catch (InterruptedException ignored) {}
+                        uOut.write(buf, 5, 2); uOut.flush();
+                        uOut.write(buf, 7, 2); uOut.flush();
+                        try { Thread.sleep(3); } catch (InterruptedException ignored) {}
+                        uOut.write(buf, 9, 4); uOut.flush();
+                        uOut.write(buf, 13, 6); uOut.flush();
+                        uOut.write(buf, 19, n - 19); uOut.flush();
+                    } else if ("aggressive".equals(dpiMode)) {
                         uOut.write(buf, 0, 5); uOut.flush();
                         uOut.write(buf, 5, 3); uOut.flush();
                         uOut.write(buf, 8, 6); uOut.flush();
@@ -792,7 +955,7 @@ public final class OnionMtpEngine {
             if (!autoFailover) return null;
             List<Node> pool = verifiedPool;
             if (pool == null || pool.size() <= 1) return null;
-            int maxTries = Math.min(3, pool.size() - 1);
+            int maxTries = Math.min(whitelistMode ? 6 : 3, pool.size() - 1);
             for (int step = 1; step <= maxTries; step++) {
                 int nextIdx = (poolIndex + step) % pool.size();
                 Node alt = pool.get(nextIdx);
@@ -896,13 +1059,39 @@ public final class OnionMtpEngine {
         probePool.shutdownNow();
 
         List<Node> sorted = new ArrayList<>(verified);
-        final boolean pref443 = this.prefer443;
+        final boolean pref443 = this.prefer443 || this.whitelistMode;
+        final boolean wlMode = this.whitelistMode;
+        final String prefSni = this.whitelistSni != null ? this.whitelistSni.toLowerCase(Locale.US) : "auto";
         Collections.sort(sorted, (a, b) -> {
-            int sa = a.pingMs + (pref443 && a.port != 443 ? 90 : 0);
-            int sb = b.pingMs + (pref443 && b.port != 443 ? 90 : 0);
+            int sa = scoreNode(a, pref443, wlMode, prefSni);
+            int sb = scoreNode(b, pref443, wlMode, prefSni);
             return Integer.compare(sa, sb);
         });
         return sorted;
+    }
+
+    private static int scoreNode(Node n, boolean pref443, boolean wlMode, String prefSni) {
+        int score = n.pingMs;
+        if (pref443 && n.port != 443) score += (wlMode ? 220 : 90);
+        if (wlMode && n.domain != null) {
+            String dom = n.domain.toLowerCase(Locale.US);
+            if (!"auto".equals(prefSni) && dom.contains(prefSni)) {
+                score -= 450;
+            } else if (isWhitelistedDomain(dom)) {
+                score -= (n.port == 443 ? 320 : 160);
+            } else if (dom.endsWith(".ru")) {
+                score -= 220;
+            }
+        }
+        return score;
+    }
+
+    private static boolean isWhitelistedDomain(String dom) {
+        if (dom == null || dom.isEmpty()) return false;
+        for (String w : WHITELIST_DOMAINS) {
+            if (dom.equals(w) || dom.endsWith("." + w)) return true;
+        }
+        return false;
     }
 
     private static String extractDomain(String secretHex) {

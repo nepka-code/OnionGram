@@ -29,6 +29,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.oniongram.AppThemeBridge;
 import com.oniongram.OnionConfig;
 
 /**
@@ -83,38 +84,59 @@ public final class OnionTheme {
         this.spark = cfg.isSparkTheme();
         this.winter = cfg.isWinterTheme();
         this.liquidGlass = cfg.isLiquidGlass();
-        this.dark = this.spark || this.winter || cfg.isDarkMode();
-        this.amoled = this.dark && (this.spark || this.winter || cfg.isAmoledMode());
-        this.accent = safeParseColor(cfg.getAccentColorHex(), 0xFFD4D4D8);
-        this.cardRadiusDp = Math.max(8, Math.min(cfg.getCardRadiusDp(), 28));
+        this.cardRadiusDp = Math.max(8, Math.min(cfg.getCardRadiusDp(), 20));
         this.fontSizeSp = cfg.getFontSizeSp();
 
+        // Sync 1:1 with Telegram's LIVE active theme so transition from SettingsActivity -> onionGram is seamless!
+        Integer tgBg = AppThemeBridge.readThemeColor("key_windowBackgroundGray");
+        Integer tgCard = AppThemeBridge.readThemeColor("key_windowBackgroundWhite");
+        Integer tgHeader = AppThemeBridge.readThemeColor("key_actionBarDefault");
+        Integer tgText = AppThemeBridge.readThemeColor("key_windowBackgroundWhiteBlackText");
+        Integer tgSub = AppThemeBridge.readThemeColor("key_windowBackgroundWhiteGrayText");
+        Integer tgSec = AppThemeBridge.readThemeColor("key_windowBackgroundWhiteBlueHeader");
+        Integer tgDiv = AppThemeBridge.readThemeColor("key_divider");
+        Integer tgAcc = AppThemeBridge.readThemeColor("key_chats_actionBackground");
+
+        boolean detectedDark = this.spark || this.winter || cfg.isDarkMode();
+        if (tgBg != null) {
+            double lum = (0.299 * Color.red(tgBg) + 0.587 * Color.green(tgBg) + 0.114 * Color.blue(tgBg)) / 255.0;
+            detectedDark = lum < 0.48;
+        }
+        this.dark = detectedDark;
+        this.amoled = this.dark && (this.spark || this.winter || cfg.isAmoledMode() || (tgBg != null && (tgBg & 0x00FFFFFF) == 0));
+
+        int fallbackAccent = safeParseColor(cfg.getAccentColorHex(), 0xFF3B82F6);
+        this.accent = tgAcc != null ? tgAcc : fallbackAccent;
+
         if (!dark) {
-            // exteraGram Clean Light
-            this.bg = 0xFFF2F2F7;
-            this.headerBg = 0x00000000;
-            this.cardBg = this.liquidGlass ? 0xC8FFFFFF : 0xFFFFFFFF;
-            this.cardStroke = this.liquidGlass ? 0x18000000 : 0x00000000;
-            this.textPrimary = 0xFF111113;
-            this.textSecondary = 0xFF6C6C70;
-            this.textSection = 0xFF3A3A3C;
-            this.divider = 0x12000000;
+            this.bg = tgBg != null ? tgBg : 0xFFF2F2F7;
+            this.headerBg = tgHeader != null ? tgHeader : this.bg;
+            this.cardBg = tgCard != null ? tgCard : 0xFFFFFFFF;
+            this.cardStroke = 0x00000000;
+            this.textPrimary = tgText != null ? tgText : 0xFF111113;
+            this.textSecondary = tgSub != null ? tgSub : 0xFF6C6C70;
+            this.textSection = tgSec != null ? tgSec : this.accent;
+            this.divider = tgDiv != null ? tgDiv : 0x14000000;
             this.inputBg = 0xFFEFEFF4;
-            this.backBtnBg = 0xFFE5E5EA;
+            this.backBtnBg = 0x00000000;
             this.switchOff = 0xFFD1D1D6;
         } else {
-            // exteraGram Unified AMOLED Dark (Zero colored tints, pure #000000 & #141416 surfaces)
-            this.bg = 0xFF000000;
-            this.headerBg = 0x00000000;
-            this.cardBg = this.liquidGlass ? 0xC618181C : 0xFF141416;
-            this.cardStroke = this.liquidGlass ? 0x18FFFFFF : 0x00000000;
-            this.textPrimary = 0xFFFFFFFF;
-            this.textSecondary = 0xFF8A8A8E;
-            this.textSection = 0xFFE5E5EA;
-            this.divider = 0x11FFFFFF;
-            this.inputBg = this.liquidGlass ? 0xB01C1C21 : 0xFF1C1C20;
-            this.backBtnBg = 0xFF1C1C1E;
-            this.switchOff = 0xFF2C2C31;
+            this.bg = tgBg != null ? tgBg : (this.amoled ? 0xFF000000 : 0xFF101216);
+            this.headerBg = tgHeader != null ? tgHeader : this.bg;
+            int rawCard = tgCard != null ? tgCard : (this.amoled ? 0xFF121316 : 0xFF1C1E24);
+            // If AMOLED made both bg and card identical pure black, lift card subtly like native Telegram AMOLED
+            if ((rawCard & 0x00FFFFFF) == (this.bg & 0x00FFFFFF)) {
+                rawCard = 0xFF121317;
+            }
+            this.cardBg = rawCard;
+            this.cardStroke = 0x00000000;
+            this.textPrimary = tgText != null ? tgText : 0xFFFFFFFF;
+            this.textSecondary = tgSub != null ? tgSub : 0xFF8A8E96;
+            this.textSection = tgSec != null ? tgSec : this.accent;
+            this.divider = tgDiv != null ? tgDiv : 0x12FFFFFF;
+            this.inputBg = 0xFF1A1C22;
+            this.backBtnBg = 0x00000000;
+            this.switchOff = 0xFF2C2F36;
         }
     }
 
@@ -229,15 +251,11 @@ public final class OnionTheme {
         }
     }
 
+    /**
+     * Unified native Telegram card surface — does NOT force heavy Liquid Glass onto regular
+     * settings cards so the transition from Telegram Settings -> onionGram Settings is seamless.
+     */
     public Drawable cardDrawableFor(Context ctx, View owner) {
-        if (liquidGlass) {
-            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
-                    ctx, owner, backdropProvider, dark, winter, dp(cardRadiusDp));
-            if (owner != null) {
-                glassViews.add(owner);
-            }
-            return lgd;
-        }
         return cardDrawable();
     }
 
@@ -261,16 +279,8 @@ public final class OnionTheme {
     }
 
     public Drawable glassSurfaceFor(Context ctx, View owner, int radiusDp) {
-        if (liquidGlass) {
-            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
-                    ctx, owner, backdropProvider, dark, winter, dp(radiusDp));
-            if (owner != null) {
-                glassViews.add(owner);
-            }
-            return lgd;
-        }
         GradientDrawable d = new GradientDrawable();
-        d.setColor(inputBg);
+        d.setColor(cardBg);
         d.setCornerRadius(dp(radiusDp));
         return d;
     }
@@ -404,19 +414,9 @@ public final class OnionTheme {
 
     public FrameLayout createCircleBackButton(Context ctx, Runnable onClick) {
         FrameLayout btn = new FrameLayout(ctx);
-        if (liquidGlass) {
-            OnionLiquidGlass.LiquidGlassDrawable lgd = new OnionLiquidGlass.LiquidGlassDrawable(
-                    ctx, btn, backdropProvider, dark, winter, dp(21));
-            glassViews.add(btn);
-            btn.setBackground(lgd);
-        } else {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.OVAL);
-            bg.setColor(backBtnBg);
-            btn.setBackground(bg);
-        }
+        btn.setBackgroundColor(Color.TRANSPARENT);
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
         btn.setLayoutParams(lp);
 
         ImageView arrow = new ImageView(ctx);

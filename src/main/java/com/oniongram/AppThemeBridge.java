@@ -95,6 +95,20 @@ public final class AppThemeBridge {
         return null;
     }
 
+    public static Boolean isCurrentThemeNight() {
+        try {
+            Class<?> t = themeClass();
+            Method m = t.getMethod("isCurrentThemeNight");
+            Object r = m.invoke(null);
+            if (r instanceof Boolean) return (Boolean) r;
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    public static void applyAccentQuiet(String hex) {
+        applyAccentSilently(hex);
+    }
+
     /** Called from OnionBoot (Application.onCreate) and after every settings change. */
     public static void applyAll(Context ctx) {
         if (ctx == null) return;
@@ -162,12 +176,7 @@ public final class AppThemeBridge {
                                 }
                             }
                         }
-                        // Also rebuild all fragment views so cached list backgrounds repaint immediately
-                        try {
-                            Method rebuild = layout.getClass().getMethod("rebuildAllFragmentViews", boolean.class, boolean.class);
-                            rebuild.invoke(layout, false, false);
-                        } catch (Throwable ignored) {
-                        }
+                        // Never call rebuildAllFragmentViews() here — it tears down active ChatActivity/EditText mid-typing!
                     }
                 }
             } catch (Throwable ignored) {
