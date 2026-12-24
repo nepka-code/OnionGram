@@ -112,24 +112,58 @@ public final class AyuBridge {
     }
 
     /**
-     * Syncs OnionGram Liquid Glass with Telegram/exteraGram's SAFE glass chrome:
-     * GlassMessageMenu, NewChatHeaderStyle, and GlassOutlineStyle.GLARE.
-     * IMPORTANT: Does NOT override ForceBlur / SharedConfig.useNewBlur, because forcing
-     * RenderNode/RenderEffect blur on incompatible GPU drivers crashes RenderThread while
-     * typing, scrolling channels, or opening BasePreferencesActivity!
+     * Syncs OnionGram Liquid Glass with ALL of Telegram 13.1 + exteraGram's native GPU blur & glass engines:
+     * LiteMode.FLAG_LIQUID_GLASS (0x40000), LiteMode.FLAG_CHAT_BLUR (0x100), ExteraConfig.ForceBlur,
+     * GlassMessageMenu, NewChatHeaderStyle, NewNavigationBarStyle, GlassOutlineStyle.GLARE,
+     * SharedConfig.useNewBlur, photoViewerBlur, and chatBlur.
      */
     public static void applyTelegramLiquidGlass(Context context, boolean enabled) {
         try {
-            // Ensure ForceBlur is NOT forced on if it was left enabled by an older build
-            setExteraBoolean("setForceBlur", false);
+            // 1. Telegram 13.1 LiteMode Liquid Glass + Chat Blur flags (critical for iBlur3 / Glass!)
+            try {
+                Class<?> lm = Class.forName("org.telegram.messenger.LiteMode");
+                Method toggle = lm.getMethod("toggleFlag", int.class, boolean.class);
+                toggle.invoke(null, 0x40000, enabled); // FLAG_LIQUID_GLASS
+                toggle.invoke(null, 0x100, enabled);   // FLAG_CHAT_BLUR
+            } catch (Throwable ignored) {
+            }
+
+            // 2. exteraGram native ForceBlur, Glass Menus, Glass Header & NavBar, GLARE outline
+            setExteraBoolean("setForceBlur", enabled);
             setExteraBoolean("setGlassMessageMenu", enabled);
             setExteraBoolean("setNewChatHeaderStyle", enabled);
+            setExteraBoolean("setNewNavigationBarStyle", enabled);
             try {
                 Class<?> cfgClass = Class.forName("com.exteragram.messenger.ExteraConfig");
                 Class<?> styleCls = Class.forName("com.exteragram.messenger.GlassOutlineStyle");
                 Object styleVal = Enum.valueOf((Class) styleCls, enabled ? "GLARE" : "HIDDEN");
                 Method setStyle = cfgClass.getMethod("setGlassOutlineStyle", styleCls);
                 setStyle.invoke(null, styleVal);
+            } catch (Throwable ignored) {
+            }
+
+            // 3. Telegram SharedConfig new blur + photoViewerBlur + chatBlur
+            try {
+                Class<?> sc = Class.forName("org.telegram.messenger.SharedConfig");
+                try {
+                    Field fNew = sc.getField("useNewBlur");
+                    fNew.setBoolean(null, enabled);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Field fPhoto = sc.getField("photoViewerBlur");
+                    fPhoto.setBoolean(null, enabled);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Method isBlur = sc.getMethod("chatBlurEnabled");
+                    Object cur = isBlur.invoke(null);
+                    if (cur instanceof Boolean && ((Boolean) cur) != enabled) {
+                        Method toggle = sc.getMethod("toggleChatBlur");
+                        toggle.invoke(null);
+                    }
+                } catch (Throwable ignored) {
+                }
             } catch (Throwable ignored) {
             }
         } catch (Throwable ignored) {
