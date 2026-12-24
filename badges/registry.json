@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated_at": "2026-12-24T23:14:13",
+  "updated_at": "2026-12-24T23:14:26",
   "swifft": {
     "usernames": [
       "onion_gramm",
@@ -20,7 +20,9 @@
     ]
   },
   "support": {
-    "usernames": [],
+    "usernames": [
+      "supptemo"
+    ],
     "ids": [
       8182818126
     ]
