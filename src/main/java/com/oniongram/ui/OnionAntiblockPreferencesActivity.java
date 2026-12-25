@@ -40,7 +40,7 @@ public class OnionAntiblockPreferencesActivity extends BasePreferencesActivity {
                 "Показывать кнопки сохранения для запрещённого контента", false)
                 .setChecked(cfg.isForceDownloadEnabled()));
         items.add(UItem.asCheck(ID_DISABLE_ADS, "Убрать рекламу в каналах",
-                "Скрывать рекламные посты Telegram (Sponsored)", false)
+                "Скрывать рекламные посты (Sponsored)", false)
                 .setChecked(cfg.isDisableAdsEnabled()));
         items.add(UItem.asCheck(ID_DPI_BYPASS, "Обход DPI-фильтрации",
                 "Фрагментация TLS-пакетов в onionRouter", false)

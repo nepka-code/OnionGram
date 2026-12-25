@@ -39,7 +39,7 @@ import com.oniongram.OnionConfig;
 public final class OnionTheme {
 
     public static final String[] ACCENT_NAMES = {
-            "Telegram", "Белый", "Серый", "Spark", "Onion", "Циан", "Изумруд", "Рубин", "Янтарь", "Розовый"
+            "Синий", "Белый", "Серый", "Spark", "Onion", "Циан", "Изумруд", "Рубин", "Янтарь", "Розовый"
     };
     public static final String[] ACCENT_HEXES = {
             "#3B82F6", "#ECEEF2", "#9CA3AF", "#D4D4D8", "#8B5CF6", "#06B6D4", "#10B981", "#EF4444", "#F59E0B", "#EC4899"
@@ -252,10 +252,21 @@ public final class OnionTheme {
     }
 
     /**
-     * Unified native Telegram card surface — does NOT force heavy Liquid Glass onto regular
-     * settings cards so the transition from Telegram Settings -> onionGram Settings is seamless.
+     * Real physical Liquid Glass surface (AGSL RuntimeShader on API 33+, beveled Canvas on API 24-32).
      */
+    public Drawable createLiquidGlassDrawable(Context ctx, View owner, int radiusDp) {
+        OnionLiquidGlass.LiquidGlassDrawable lg = new OnionLiquidGlass.LiquidGlassDrawable(
+                ctx, owner, backdropProvider, dark, winter, dp(radiusDp));
+        if (owner != null && !glassViews.contains(owner)) {
+            glassViews.add(owner);
+        }
+        return lg;
+    }
+
     public Drawable cardDrawableFor(Context ctx, View owner) {
+        if (liquidGlass) {
+            return createLiquidGlassDrawable(ctx, owner, cardRadiusDp);
+        }
         return cardDrawable();
     }
 
@@ -279,8 +290,11 @@ public final class OnionTheme {
     }
 
     public Drawable glassSurfaceFor(Context ctx, View owner, int radiusDp) {
+        if (liquidGlass) {
+            return createLiquidGlassDrawable(ctx, owner, radiusDp);
+        }
         GradientDrawable d = new GradientDrawable();
-        d.setColor(cardBg);
+        d.setColor(inputBg);
         d.setCornerRadius(dp(radiusDp));
         return d;
     }
@@ -307,10 +321,13 @@ public final class OnionTheme {
 
     public GradientDrawable inputDrawable() {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(inputBg);
-        d.setCornerRadius(dp(14));
         if (liquidGlass) {
-            d.setStroke(Math.max(1, dp(1)), dark ? 0x1AFFFFFF : 0x14000000);
+            d.setColor(dark ? 0x660E1016 : 0x80FFFFFF);
+            d.setCornerRadius(dp(14));
+            d.setStroke(Math.max(1, dp(1)), dark ? 0x26FFFFFF : 0x1A000000);
+        } else {
+            d.setColor(inputBg);
+            d.setCornerRadius(dp(14));
         }
         return d;
     }
@@ -414,10 +431,14 @@ public final class OnionTheme {
 
     public FrameLayout createCircleBackButton(Context ctx, Runnable onClick) {
         FrameLayout btn = new FrameLayout(ctx);
-        btn.setBackgroundColor(Color.TRANSPARENT);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
-        btn.setLayoutParams(lp);
+        if (liquidGlass) {
+            btn.setBackground(createLiquidGlassDrawable(ctx, btn, 21));
+            btn.setElevation(dp(4));
+            btn.setLayoutParams(new LinearLayout.LayoutParams(dp(42), dp(42)));
+        } else {
+            btn.setBackgroundColor(Color.TRANSPARENT);
+            btn.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        }
 
         ImageView arrow = new ImageView(ctx);
         arrow.setImageDrawable(new BackArrowDrawable(textPrimary, density));
@@ -428,17 +449,16 @@ public final class OnionTheme {
     }
 
     /**
-     * exteraGram / Material You pill switch (48x28dp, 20dp white thumb).
+     * Authentic iPhone / iOS 26 Liquid Glass spring-physics switch (100% hardware-accelerated,
+     * interactive finger press + drag + refractive glass capsule inflation).
      */
     public static final class TgSwitch extends View {
         private boolean checked;
         private int accentColor;
         private int offColor;
-        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint thumbStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
         private final float d;
+        private final OnionIosSwitchRenderer.SpringState springState;
+        private Runnable onUserToggle;
 
         public TgSwitch(Context ctx, boolean initial, int accentColor, int offColor) {
             super(ctx);
@@ -446,16 +466,19 @@ public final class OnionTheme {
             this.accentColor = accentColor;
             this.offColor = offColor;
             this.d = ctx.getResources().getDisplayMetrics().density;
-            thumbPaint.setColor(Color.WHITE);
-            thumbPaint.setShadowLayer(2.5f * d, 0f, 1.5f * d, 0x58000000);
-            thumbStrokePaint.setStyle(Paint.Style.STROKE);
-            thumbStrokePaint.setColor(0x28000000);
-            thumbStrokePaint.setStrokeWidth(0.8f * d);
-            setLayerType(LAYER_TYPE_SOFTWARE, null);
+            this.springState = OnionIosSwitchRenderer.getState(this, initial);
+        }
+
+        public void setOnUserToggle(Runnable r) {
+            this.onUserToggle = r;
         }
 
         public void setChecked(boolean c) {
-            this.checked = c;
+            if (this.checked != c) {
+                this.checked = c;
+                this.springState.lastChecked = c;
+                this.springState.burstUntilMs = android.os.SystemClock.uptimeMillis() + 240f;
+            }
             invalidate();
         }
 
@@ -470,23 +493,48 @@ public final class OnionTheme {
         }
 
         @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            OnionIosSwitchRenderer.prepareParentClip(this);
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent ev) {
+            if (onUserToggle != null) {
+                return OnionIosSwitchRenderer.handleInteractiveTouch(this, ev, springState, checked, onUserToggle);
+            }
+            if (ev != null) {
+                int a = ev.getActionMasked();
+                if (a == android.view.MotionEvent.ACTION_DOWN) {
+                    springState.pressed = true;
+                    invalidate();
+                } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                    springState.pressed = false;
+                    invalidate();
+                }
+            }
+            return super.onTouchEvent(ev);
+        }
+
+        @Override
         protected void onMeasure(int wSpec, int hSpec) {
-            setMeasuredDimension(Math.round(48 * d), Math.round(28 * d));
+            setMeasuredDimension(Math.round(54 * d), Math.round(30 * d));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
-            rect.set(0, 0, w, h);
-            trackPaint.setColor(checked ? accentColor : offColor);
-            canvas.drawRoundRect(rect, h / 2f, h / 2f, trackPaint);
-
-            float r = 10f * d;
-            float cx = checked ? (w - 4f * d - r) : (4f * d + r);
-            float cy = h / 2f;
-            canvas.drawCircle(cx, cy, r, thumbPaint);
-            canvas.drawCircle(cx, cy, r - 0.4f * d, thumbStrokePaint);
+            boolean anim = OnionIosSwitchRenderer.stepAndDraw(
+                    this,
+                    canvas,
+                    springState,
+                    checked,
+                    OnionIosSwitchRenderer.IOS_GREEN_ON,
+                    offColor,
+                    true
+            );
+            if (anim) {
+                postInvalidateOnAnimation();
+            }
         }
     }
 

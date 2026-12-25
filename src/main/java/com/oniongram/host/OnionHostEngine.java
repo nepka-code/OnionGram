@@ -274,7 +274,7 @@ public final class OnionHostEngine {
             try {
                 JSONObject me = httpGetJson("https://api.telegram.org/bot" + cleanToken + "/getMe");
                 if (!me.optBoolean("ok", false)) {
-                    log("Отклонено Telegram API: " + me.optString("description", "Invalid token"));
+                    log("Отклонено Bot API: " + me.optString("description", "Invalid token"));
                     botRunning = false;
                     notifyListeners();
                     return;
@@ -360,7 +360,7 @@ public final class OnionHostEngine {
         String reply = cmdMap.get(cmdKey);
         if (reply == null) {
             if ("/id".equals(cmdKey)) {
-                reply = "Ваш Telegram ID: " + (from != null ? from.optLong("id", chatId) : chatId);
+                reply = "Ваш ID: " + (from != null ? from.optLong("id", chatId) : chatId);
             } else if ("/ping".equals(cmdKey)) {
                 reply = "Pong! OnionHost работает на устройстве.";
             } else if ("/help".equals(cmdKey)) {

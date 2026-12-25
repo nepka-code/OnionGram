@@ -452,7 +452,7 @@ public class OnionRouterPreferencesActivity extends BasePreferencesActivity {
             });
         });
 
-        TextView applyTg = makeBtn(ctx, theme, "В Telegram", false);
+        TextView applyTg = makeBtn(ctx, theme, "Применить", false);
         applyTg.setOnClickListener(v -> {
             OnionMtpEngine.Node n = mtp.getActiveNode();
             if (!mtp.isRunning() || n == null) {

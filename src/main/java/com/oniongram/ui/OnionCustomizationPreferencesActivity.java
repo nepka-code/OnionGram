@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -88,6 +89,10 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
     private static final int ID_CHECK_UPDATES = 324;
     private static final int ID_CRASH_LOG = 325;
     private static final int ID_3D_SHOWCASE = 326;
+    private static final int ID_BADGE_3D_COLOR = 327;
+    private static final int ID_PROFILE_BG_COLOR = 328;
+    private static final int ID_PROFILE_BG_PHOTO = 329;
+    private static final int ID_CHERRY_VISUAL_PRESET = 330;
 
     private LinearLayout lgLabContainer;
     private OnionLiquidGlass.LiquidGlassSandboxView lgSandboxView;
@@ -142,16 +147,29 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
         items.add(UItem.asButton(ID_3D_SHOWCASE,
                 OnionMainPreferencesActivity.resDrawable(ctx, "msg_view_file"),
                 "3D-витрина всех значков", "360°"));
+        items.add(UItem.asButton(ID_BADGE_3D_COLOR,
+                OnionMainPreferencesActivity.resDrawable(ctx, "msg_palette"),
+                "Цвет 3D-модели значка", cfg.getBadge3dColorLabel()));
         items.add(UItem.asButton(ID_PROFILE_BACKDROP,
                 OnionMainPreferencesActivity.resDrawable(ctx, "msg_theme"),
                 "Анимированный фон шапки профиля", cfg.getProfileBackdropLabel()));
+        items.add(UItem.asButton(ID_PROFILE_BG_COLOR,
+                OnionMainPreferencesActivity.resDrawable(ctx, "msg_palette"),
+                "Цвет фона профиля", cfg.getProfileBgColorLabel()));
+        String photoBadge = cfg.getProfileBgPhotoPath().isEmpty() ? "Не выбрано" : "Загружено";
+        items.add(UItem.asButton(ID_PROFILE_BG_PHOTO,
+                OnionMainPreferencesActivity.resDrawable(ctx, "msg_photos"),
+                "Фото фона профиля (из галереи)", photoBadge));
         items.add(UItem.asCheck(ID_CLOUD_SYNC, "Синхронизация с пользователями onionGram",
                 "Другие пользователи onionGram видят ваш значок, фон профиля и репосты", true)
                 .setChecked(cfg.isCloudSyncEnabled()));
         items.add(UItem.asShadow("Значок виден рядом с именем в профиле, чатах и списке диалогов. Премиум-метку Nova можно получить через @Lixce."));
 
-        // 1. Real Liquid Glass
-        items.add(UItem.asHeader("Liquid Glass"));
+        // 1. CherryGram Visual Preset & Real Liquid Glass
+        items.add(UItem.asHeader("Дизайн CherryGram и Liquid Glass"));
+        items.add(UItem.asButton(ID_CHERRY_VISUAL_PRESET,
+                OnionMainPreferencesActivity.resDrawable(ctx, "msg_theme"),
+                "Применить визуал CherryGram", "1 клик"));
         String lgSub = OnionLiquidGlass.isAgslSupported()
                 ? "GPU AGSL преломление, RGB-дисперсия, фаска и Френель"
                 : "Стеклянный эффект с преломлением и размытием";
@@ -196,7 +214,7 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
                 "Убрать номер из бокового меню и настроек", false).setChecked(cfg.isHidePhoneNumber()));
         items.add(UItem.asCheck(ID_HIDE_STORIES, "Скрыть панель историй",
                 "Убрать кружки Stories вверху списка чатов", false).setChecked(cfg.isHideStories()));
-        items.add(UItem.asCheck(ID_LOCAL_PREMIUM, "Локальный Telegram Premium",
+        items.add(UItem.asCheck(ID_LOCAL_PREMIUM, "Локальный Premium",
                 "Клиентские бонусы Premium без подписки", false).setChecked(cfg.isLocalPremiumEnabled()));
         items.add(UItem.asCheck(ID_HIDE_CAMERA, "Скрыть кнопку камеры в чатах",
                 "Убрать плитку камеры из меню вложений", false).setChecked(exteraBool("getHideCameraTile", false)));
@@ -246,7 +264,7 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
                 "Показывать кнопки сохранения для запрещённого контента", true)
                 .setChecked(cfg.isForceDownloadEnabled()));
         items.add(UItem.asCheck(ID_AB_DISABLE_ADS, "Убрать рекламу в каналах",
-                "Скрывать рекламные посты Telegram (Sponsored)", true)
+                "Скрывать рекламные посты (Sponsored)", true)
                 .setChecked(cfg.isDisableAdsEnabled()));
         items.add(UItem.asCheck(ID_AB_DPI_BYPASS, "Обход DPI-фильтрации",
                 "Фрагментация TLS-пакетов в onionRouter", true)
@@ -316,6 +334,28 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
             case ID_PROFILE_BACKDROP:
                 showProfileBackdropPicker(act, cfg);
                 break;
+            case ID_BADGE_3D_COLOR:
+                showBadge3dColorPicker(act, cfg);
+                break;
+            case ID_PROFILE_BG_COLOR:
+                showProfileBgColorPicker(act, cfg);
+                break;
+            case ID_PROFILE_BG_PHOTO:
+                showProfileBgPhotoDialog(act, cfg);
+                break;
+            case ID_CHERRY_VISUAL_PRESET: {
+                cfg.setLiquidGlass(true);
+                AyuBridge.applyTelegramLiquidGlass(act, true);
+                AyuBridge.setExteraBoolean("setCenterTitle", true);
+                AyuBridge.setExteraBoolean("setDisableDividers", true);
+                AyuBridge.setExteraBoolean("setSenderMiniAvatars", true);
+                AyuBridge.setExteraBoolean("setHideKeyboardOnScroll", true);
+                AyuBridge.setExteraBoolean("setReplaceEditedWithIcon", true);
+                cfg.setSquareAvatars(false);
+                refreshAll();
+                toast(act, "Визуал CherryGram + Liquid Glass применён");
+                break;
+            }
             case ID_CLOUD_SYNC: {
                 boolean next = !cfg.isCloudSyncEnabled();
                 cfg.setCloudSyncEnabled(next);
@@ -524,6 +564,112 @@ public class OnionCustomizationPreferencesActivity extends BasePreferencesActivi
             default:
                 break;
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshAll();
+    }
+
+    private void showBadge3dColorPicker(final Activity act, final OnionConfig cfg) {
+        final String[] labels = {
+                "Оригинал (3D-материал)",
+                "Неон-циан (#38BDF8)",
+                "Аметист (#A855F7)",
+                "Изумруд (#10B981)",
+                "Золото (#F59E0B)",
+                "Рубин (#F43F5E)",
+                "Лёд (#E0F2FE)",
+                "Закат (#FB923C)",
+                "Графит (#94A3B8)"
+        };
+        final int[] colors = {
+                0, 0xFF38BDF8, 0xFFA855F7, 0xFF10B981, 0xFFF59E0B,
+                0xFFF43F5E, 0xFFE0F2FE, 0xFFFB923C, 0xFF94A3B8
+        };
+        int cur = 0;
+        int active = cfg.getBadge3dColor();
+        for (int i = 0; i < colors.length; i++) {
+            if (colors[i] == active) cur = i;
+        }
+        new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Цвет 3D-модели значка")
+                .setSingleChoiceItems(labels, cur, (dlg, which) -> {
+                    cfg.setBadge3dColor(colors[which]);
+                    OnionBadgeManager.clearDialogBadgeCache();
+                    dlg.dismiss();
+                    refreshAll();
+                    toast(act, "Цвет 3D-модели: " + labels[which]);
+                })
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private void showProfileBgColorPicker(final Activity act, final OnionConfig cfg) {
+        final String[] labels = {
+                "По умолчанию",
+                "Глубокий космос (#0F172A)",
+                "Вишнёвый неон (#9F1239)",
+                "Королевский индиго (#312E81)",
+                "Ночной изумруд (#064E3B)",
+                "Тёмный сапфир (#1E3A8A)",
+                "Винный аметист (#581C87)",
+                "Тёплый янтарь (#78350F)",
+                "Чистый графит (#18181B)"
+        };
+        final int[] colors = {
+                0, 0xFF0F172A, 0xFF9F1239, 0xFF312E81, 0xFF064E3B,
+                0xFF1E3A8A, 0xFF581C87, 0xFF78350F, 0xFF18181B
+        };
+        int cur = 0;
+        int active = cfg.getProfileBgColor();
+        for (int i = 0; i < colors.length; i++) {
+            if (colors[i] == active) cur = i;
+        }
+        new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Цвет фона шапки профиля")
+                .setSingleChoiceItems(labels, cur, (dlg, which) -> {
+                    cfg.setProfileBgColor(colors[which]);
+                    OnionProfileBackdrop.invalidateCache();
+                    dlg.dismiss();
+                    refreshAll();
+                    toast(act, "Цвет фона профиля обновлён");
+                })
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private void showProfileBgPhotoDialog(final Activity act, final OnionConfig cfg) {
+        boolean hasPhoto = !cfg.getProfileBgPhotoPath().isEmpty();
+        final String[] opts = hasPhoto
+                ? new String[]{"Выбрать новое фото из галереи", "Затемнение фото: Слабое (20%)", "Затемнение фото: Среднее (36%)", "Затемнение фото: Сильное (58%)", "Удалить фото фона"}
+                : new String[]{"Выбрать фото из галереи"};
+        new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Фото фона профиля")
+                .setItems(opts, (dlg, which) -> {
+                    if (which == 0) {
+                        act.startActivity(new Intent(act, OnionProfilePhotoPickerActivity.class));
+                    } else if (which == 1) {
+                        cfg.setProfileBgPhotoDim(0.20f);
+                        OnionProfileBackdrop.invalidateCache();
+                        toast(act, "Затемнение: 20%");
+                    } else if (which == 2) {
+                        cfg.setProfileBgPhotoDim(0.36f);
+                        OnionProfileBackdrop.invalidateCache();
+                        toast(act, "Затемнение: 36%");
+                    } else if (which == 3) {
+                        cfg.setProfileBgPhotoDim(0.58f);
+                        OnionProfileBackdrop.invalidateCache();
+                        toast(act, "Затемнение: 58%");
+                    } else if (which == 4) {
+                        OnionProfileBackdrop.clearProfilePhoto(act);
+                        refreshAll();
+                        toast(act, "Фото фона удалено");
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
     }
 
     private void showFreeBadgePicker(Activity act, OnionConfig cfg) {

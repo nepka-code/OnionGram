@@ -208,7 +208,7 @@ public class OnionDossierActivity extends Activity {
         summaryView.setText("Готово к работе.");
         summaryCard.addView(summaryView);
 
-        openTgBtn = makeBtn("Открыть профиль в Telegram", false);
+        openTgBtn = makeBtn("Открыть профиль", false);
         LinearLayout.LayoutParams tgLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tgLp.topMargin = theme.dp(12);
@@ -387,7 +387,7 @@ public class OnionDossierActivity extends Activity {
 
     private void resolveAndLoad(String username) {
         profileNameTv.setText("@" + username);
-        profileMetaTv.setText("Разрешение @username в Telegram ID...");
+        profileMetaTv.setText("Разрешение @username в ID...");
         metricsGrid.setVisibility(View.GONE);
         summaryView.setText("Запрос к Telelog API...");
         actionsLayout.setVisibility(View.GONE);

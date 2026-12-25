@@ -5,13 +5,18 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -27,7 +32,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * OnionHost — Bot Hosting & Local Telegram Proxy screen matching the OnionGram HTML spec.
+ * onionHost — Bot Hosting & Local Proxy screen with Liquid Glass cards & floating glass header.
  */
 public class OnionHostActivity extends Activity implements OnionHostEngine.Listener {
 
@@ -36,10 +41,10 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
     private static final String DEFAULT_PY_CODE =
             "from aiogram import Bot, Dispatcher, types\n"
                     + "import asyncio\n\n"
-                    + "# Токен подставляется автоматически из OnionHost\n"
-                    + "# Также можно писать правила: /info = OnionHost работает!\n"
+                    + "# Токен подставляется автоматически из onionHost\n"
+                    + "# Также можно писать правила: /info = onionHost работает!\n"
                     + "async def on_start(msg: types.Message):\n"
-                    + "    await msg.answer(\"Привет! Бот работает на OnionHost.\")\n";
+                    + "    await msg.answer(\"Привет! Бот работает на onionHost.\")\n";
 
     private OnionConfig config;
     private OnionTheme theme;
@@ -79,46 +84,52 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         rootOverlay.setBackgroundColor(theme.spark ? 0xFF000000 : theme.bg);
         theme.attachVisualBackdrop(rootOverlay);
 
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
+            if (theme != null) theme.invalidateGlassCards();
+        });
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(theme.dp(16), theme.dp(72), theme.dp(16), theme.dp(32));
 
-        // Header with safe edge-to-edge padding
+        // Floating edge-to-edge Liquid Glass header drawn over scrolling cards & stars
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(theme.headerBg);
-        header.setPadding(theme.dp(16), theme.dp(10), theme.dp(16), theme.dp(10));
+        header.setBackgroundColor(Color.TRANSPARENT);
+        header.setPadding(theme.dp(16), theme.dp(8), theme.dp(16), theme.dp(8));
 
         header.addView(theme.createCircleBackButton(this, () -> {
             saveFields();
             finish();
         }));
 
+        FrameLayout titleHolder = new FrameLayout(this);
+        titleHolder.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView title = new TextView(this);
-        title.setText("OnionHost");
+        title.setText("onionHost");
         title.setTextColor(theme.textPrimary);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        header.addView(title);
+        title.setPadding(theme.dp(20), theme.dp(9), theme.dp(20), theme.dp(9));
+        title.setBackground(theme.glassSurfaceFor(this, title, 21));
+        title.setElevation(theme.dp(4));
+        titleHolder.addView(title, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        header.addView(titleHolder);
 
         botStatusBadge = new TextView(this);
         botStatusBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         botStatusBadge.setTypeface(Typeface.DEFAULT_BOLD);
         botStatusBadge.setGravity(Gravity.CENTER);
-        botStatusBadge.setPadding(theme.dp(6), theme.dp(6), theme.dp(6), theme.dp(6));
+        botStatusBadge.setMinWidth(theme.dp(64));
+        botStatusBadge.setPadding(theme.dp(14), theme.dp(9), theme.dp(14), theme.dp(9));
+        botStatusBadge.setBackground(theme.glassSurfaceFor(this, botStatusBadge, 21));
+        botStatusBadge.setElevation(theme.dp(4));
         header.addView(botStatusBadge);
-        outer.addView(header);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
-            if (theme != null) theme.invalidateGlassCards();
-        });
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(theme.dp(16), theme.dp(8), theme.dp(16), theme.dp(32));
 
         // 1. Mode Switcher (Local Sandbox vs Own SSH Server)
         body.addView(theme.createSectionLabel(this, "Режим хостинга ботов"));
@@ -187,7 +198,7 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.topMargin = theme.dp(8);
         rtRow.setLayoutParams(rlp);
-        rtPyBtn = makeTab("Python (pyTelegramBotAPI / aiogram)", true);
+        rtPyBtn = makeTab("Python (aiogram / Bot API)", true);
         rtPyBtn.setOnClickListener(v -> {
             selectedRuntime = "python";
             styleTab(rtPyBtn, true);
@@ -294,8 +305,8 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         serverSection.addView(sshCard);
         body.addView(serverSection);
 
-        // 4. LOCAL TELEGRAM PROXY TUNNEL
-        body.addView(theme.createSectionLabel(this, "Локальный Telegram-прокси (127.0.0.1)"));
+        // 4. LOCAL PROXY TUNNEL
+        body.addView(theme.createSectionLabel(this, "Локальный прокси (127.0.0.1)"));
         LinearLayout proxyCard = theme.createCard(this);
         proxyCard.setPadding(theme.dp(16), theme.dp(14), theme.dp(16), theme.dp(14));
 
@@ -318,9 +329,11 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         pTxt.addView(pSub);
 
         proxySwitch = new OnionTheme.TgSwitch(this, engine.isProxyRunning(), theme.accent, theme.switchOff);
+        pRow.setClipChildren(false);
+        proxyCard.setClipChildren(false);
         pRow.addView(pTxt);
         pRow.addView(proxySwitch);
-        pRow.setOnClickListener(v -> {
+        Runnable toggleProxy = () -> {
             if (engine.isProxyRunning()) {
                 engine.stopLocalProxy();
             } else {
@@ -328,7 +341,9 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
                 config.setInt(OnionConfig.KEY_HOST_PROXY_PORT, port);
                 engine.startLocalProxy(port);
             }
-        });
+        };
+        proxySwitch.setOnUserToggle(toggleProxy);
+        pRow.setOnClickListener(v -> toggleProxy.run());
         proxyCard.addView(pRow);
 
         proxyPortInput = addLabeledInput(
@@ -345,14 +360,14 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         pbLp.topMargin = theme.dp(10);
         pBtns.setLayoutParams(pbLp);
 
-        TextView copyTgBtn = makeBtn("Копировать tg://", false);
+        TextView copyTgBtn = makeBtn("Копировать ссылку", false);
         copyTgBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         copyTgBtn.setOnClickListener(v -> {
             String link = "tg://socks?server=127.0.0.1&port=" + parsePort();
             copyText(link, "Ссылка " + link + " скопирована");
         });
 
-        TextView applyTgBtn = makeBtn("Подключить в TG", true);
+        TextView applyTgBtn = makeBtn("Применить прокси", true);
         applyTgBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         applyTgBtn.setOnClickListener(v -> {
             int port = parsePort();
@@ -367,7 +382,7 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         body.addView(proxyCard);
 
         // 5. LIVE CONSOLE LOGS
-        body.addView(theme.createSectionLabel(this, "Консоль логов OnionHost"));
+        body.addView(theme.createSectionLabel(this, "Консоль логов onionHost"));
         LinearLayout logCard = theme.createCard(this);
         logCard.setPadding(theme.dp(14), theme.dp(14), theme.dp(14), theme.dp(14));
 
@@ -391,11 +406,47 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
         body.addView(logCard);
 
         scroll.addView(body);
-        outer.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        rootOverlay.addView(outer);
+        rootOverlay.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        rootOverlay.addView(header, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         setContentView(rootOverlay);
         theme.applySystemBars(this, rootOverlay, header, body);
+        try {
+            Window w = getWindow();
+            if (w != null) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                w.setStatusBarColor(Color.TRANSPARENT);
+                w.setNavigationBarColor(Color.TRANSPARENT);
+            }
+        } catch (Throwable ignored) {}
+        final int baseHeaderTop = theme.dp(8);
+        final int baseBodyTop = theme.dp(72);
+        final int baseBodyBottom = theme.dp(32);
+        int fallbackTop = theme.dp(28);
+        try {
+            int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (resId > 0) fallbackTop = getResources().getDimensionPixelSize(resId);
+        } catch (Throwable ignored) {}
+        header.setPadding(theme.dp(16), baseHeaderTop + fallbackTop, theme.dp(16), theme.dp(8));
+        body.setPadding(theme.dp(16), baseBodyTop + fallbackTop, theme.dp(16), baseBodyBottom);
+        rootOverlay.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = 0;
+            int bottom = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sb = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                top = sb.top;
+                bottom = sb.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            header.setPadding(theme.dp(16), baseHeaderTop + top, theme.dp(16), theme.dp(8));
+            body.setPadding(theme.dp(16), baseBodyTop + top, theme.dp(16), baseBodyBottom + bottom);
+            return insets;
+        });
+        rootOverlay.requestApplyInsets();
 
         refreshUiState();
     }
@@ -567,7 +618,7 @@ public class OnionHostActivity extends Activity implements OnionHostEngine.Liste
     private void copyText(String text, String msg) {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("OnionHost", text));
+            cm.setPrimaryClip(ClipData.newPlainText("onionHost", text));
             OnionTheme.showTelegramToast(rootOverlay, theme, msg);
         }
     }

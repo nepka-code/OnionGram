@@ -297,7 +297,7 @@ public final class OnionMtpEngine {
 
                 AyuBridge.applyTelegramMtpProxy(app, "127.0.0.1", localPort, activeNode.secret);
                 statusText = "Активен • 127.0.0.1:" + localPort + " -> " + activeNode.host + " (" + activeNode.pingMs + " мс)";
-                appendLog("Мост 127.0.0.1:" + localPort + " запущен и применён в Telegram");
+                appendLog("Мост 127.0.0.1:" + localPort + " запущен и применён в onionGram");
                 starting.set(false);
                 scheduleAutoRotateIfNeeded();
                 postCb(cb, true, "onionRouter запущен (" + activeNode.pingMs + " мс)");

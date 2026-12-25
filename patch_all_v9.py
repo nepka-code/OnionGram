@@ -4,7 +4,7 @@ import struct
 import zipfile
 
 ROOT = r"C:\Users\23\Desktop\tdata\data\default-workspace\oniongram-android"
-APK_SRC = r"C:\Users\23\Desktop\OnionGram.apk"
+APK_SRC = os.path.join(ROOT, "_base_oniongram_v5.apk")
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
@@ -43,6 +43,7 @@ def patch_manifest_axml():
         "com.oniongram.ui.OnionEmergencyActivity",
         "com.oniongram.ui.OnionEmergencyChatActivity",
         "com.oniongram.ui.OnionPayActivity",
+        "com.oniongram.ui.OnionProfilePhotoPickerActivity",
         "onion",
         "tor",
     ]
@@ -102,6 +103,7 @@ def patch_manifest_axml():
     i_emerg_act = idx["com.oniongram.ui.OnionEmergencyActivity"]
     i_emerg_chat_act = idx["com.oniongram.ui.OnionEmergencyChatActivity"]
     i_pay_act = idx["com.oniongram.ui.OnionPayActivity"]
+    i_photo_picker_act = idx["com.oniongram.ui.OnionProfilePhotoPickerActivity"]
     i_browser_act = idx["com.oniongram.browser.OnionBrowserActivity"]
     i_onion = idx["onion"]
     i_tor = idx["tor"]
@@ -150,6 +152,7 @@ def patch_manifest_axml():
         "com.oniongram.ui.OnionEmergencyActivity",
         "com.oniongram.ui.OnionEmergencyChatActivity",
         "com.oniongram.ui.OnionPayActivity",
+        "com.oniongram.ui.OnionProfilePhotoPickerActivity",
     }
     rest = data[sp + sz :]
     cleaned_chunks = bytearray()
@@ -193,6 +196,7 @@ def patch_manifest_axml():
                 cleaned_chunks += build_activity(i_emerg_act, exported=False, with_onion_intent_filter=False)
                 cleaned_chunks += build_activity(i_emerg_chat_act, exported=False, with_onion_intent_filter=False)
                 cleaned_chunks += build_activity(i_pay_act, exported=False, with_onion_intent_filter=False)
+                cleaned_chunks += build_activity(i_photo_picker_act, exported=False, with_onion_intent_filter=False)
                 cleaned_chunks += build_activity(i_browser_act, exported=True, with_onion_intent_filter=True)
                 inserted = True
         else:
@@ -304,12 +308,12 @@ def patch_ayu_infra_smali():
     txt = open(path, "r", encoding="utf-8").read().replace("\r\n", "\n")
     orig = txt
 
-    # 1. Replace getAppVersion() -> "3.0.0" and getVersionString() -> "onionGram 3.0.0"
+    # 1. Replace getAppVersion() -> "4.0.0" and getVersionString() -> "onionGram 4.0.0"
     app_ver_re = re.compile(r"\.method public static getAppVersion\(\)Ljava/lang/String;[\s\S]*?\.end method")
     clean_app_ver = (
         ".method public static getAppVersion()Ljava/lang/String;\n"
         "    .registers 1\n\n"
-        '    const-string v0, "3.0.0"\n\n'
+        '    const-string v0, "4.0.0"\n\n'
         "    return-object v0\n"
         ".end method"
     )
@@ -320,7 +324,7 @@ def patch_ayu_infra_smali():
     clean_ver_str = (
         ".method public static getVersionString()Ljava/lang/String;\n"
         "    .registers 1\n\n"
-        '    const-string v0, "onionGram 3.0.0"\n\n'
+        '    const-string v0, "onionGram 4.0.0"\n\n'
         "    return-object v0\n"
         ".end method"
     )
@@ -427,7 +431,7 @@ def patch_settings_and_profile_smali():
     else:
         print("[OK] ApplicationLoader.smali already hooked")
 
-    # 1. SettingsActivity.smali: distinct icons & colors for exteraGram, AyuGram, and OnionGram (preserving v0=this!)
+    # 1. SettingsActivity.smali: ONE UNIFIED "Настройки onionGram" (v4.0.0, CherryGram gradient icon — NO separate AyuGram/exteraGram rows!)
     sa_path = os.path.join(ROOT, "_smali7", "org", "telegram", "ui", "SettingsActivity.smali")
     sa_orig = open(sa_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
     sa_re = re.compile(
@@ -436,32 +440,14 @@ def patch_settings_and_profile_smali():
     clean_sa_block = (
         "    :cond_13a\n"
         "    :goto_13a\n"
-        "    sget v2, Lorg/telegram/messenger/R$drawable;->ic_foreground_solid:I\n\n"
-        "    const v6, -0x17cfd0\n\n"
-        "    sget v3, Lorg/telegram/messenger/R$string;->Preferences:I\n\n"
-        "    invoke-static {v3}, Lorg/telegram/messenger/LocaleController;->getString(I)Ljava/lang/String;\n\n"
-        "    move-result-object v3\n\n"
-        "    const/4 v5, -0x1\n\n"
-        "    invoke-static {v5, v6, v6, v2, v3}, Lorg/telegram/ui/SettingsActivity$SettingCell$Factory;->of(IIIILjava/lang/CharSequence;)Lorg/telegram/ui/Components/UItem;\n\n"
-        "    move-result-object v3\n\n"
-        "    invoke-virtual {v1, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n\n"
-        "    sget v2, Lorg/telegram/messenger/R$drawable;->ic_foreground_solid_ayu:I\n\n"
-        "    const v6, -0x6a8f01\n\n"
-        "    sget v3, Lorg/telegram/messenger/R$string;->AyuPreferences:I\n\n"
-        "    invoke-static {v3}, Lorg/telegram/messenger/LocaleController;->getString(I)Ljava/lang/String;\n\n"
-        "    move-result-object v3\n\n"
-        "    const/4 v5, -0x2\n\n"
-        "    invoke-static {v5, v6, v6, v2, v3}, Lorg/telegram/ui/SettingsActivity$SettingCell$Factory;->of(IIIILjava/lang/CharSequence;)Lorg/telegram/ui/Components/UItem;\n\n"
-        "    .line 767\n"
-        "    move-result-object v3\n\n"
-        "    invoke-virtual {v1, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n\n"
         "    sget v2, Lorg/telegram/messenger/R$drawable;->ic_monochrome:I\n\n"
-        "    const v6, -0xd6d6d2\n\n"
+        "    const v6, -0xb07a0a\n\n"
+        "    const v7, -0xca9718\n\n"
         "    sget v3, Lorg/telegram/messenger/R$string;->DebugMenuDisableWebViewDebug:I\n\n"
         "    invoke-static {v3}, Lorg/telegram/messenger/LocaleController;->getString(I)Ljava/lang/String;\n\n"
         "    move-result-object v3\n\n"
         "    const/4 v5, 0x4\n\n"
-        "    invoke-static {v5, v6, v6, v2, v3}, Lorg/telegram/ui/SettingsActivity$SettingCell$Factory;->of(IIIILjava/lang/CharSequence;)Lorg/telegram/ui/Components/UItem;\n\n"
+        "    invoke-static {v5, v6, v7, v2, v3}, Lorg/telegram/ui/SettingsActivity$SettingCell$Factory;->of(IIIILjava/lang/CharSequence;)Lorg/telegram/ui/Components/UItem;\n\n"
         "    move-result-object v3\n\n"
         "    invoke-virtual {v1, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n\n"
         "    .line 769\n"
@@ -737,6 +723,306 @@ def patch_login_and_intro_smali():
     print("[OK] BackupImageView.smali cleaned (avatar rings removed)")
 
 
+def patch_login_version_and_locale_smali():
+    # 1. ConnectionsManager.smali: update expired loginClientSpoof (10.10.1 / 45839 / 0xb30f / layer 177)
+    #    to modern 13.4.6 (74249) / 0x12209 with compatible Layer 0xe8 (232).
+    cm_path = os.path.join(ROOT, "_smali_classes", "org", "telegram", "tgnet", "ConnectionsManager.smali")
+    cm_orig = open(cm_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    cm_txt = cm_orig
+
+    if 'const-string v8, "13.1.1 (72379)"' in cm_txt:
+        cm_txt = cm_txt.replace('const-string v8, "13.1.1 (72379)"', 'const-string v8, "13.4.6 (74249)"', 1)
+    else:
+        assert 'const-string v8, "13.4.6 (74249)"' in cm_txt, "ConnectionsManager v8 version anchor missing!"
+
+    old_spoof = (
+        "    const v1, 0xb30f\n\n"
+        "    const/16 v2, 0xb1\n\n"
+        "    .line 285\n"
+        '    const-string v6, "10.10.1 (45839)"'
+    )
+    new_spoof = (
+        "    const v1, 0x12209\n\n"
+        "    const/16 v2, 0xe8\n\n"
+        "    .line 285\n"
+        '    const-string v6, "13.4.6 (74249)"'
+    )
+    if old_spoof in cm_txt:
+        cm_txt = cm_txt.replace(old_spoof, new_spoof, 1)
+    else:
+        assert new_spoof in cm_txt, "ConnectionsManager loginClientSpoof anchor missing!"
+
+    old_norm = "    :cond_153\n    const v1, 0x11abb"
+    new_norm = "    :cond_153\n    const v1, 0x12209"
+    if old_norm in cm_txt:
+        cm_txt = cm_txt.replace(old_norm, new_norm, 1)
+    else:
+        assert new_norm in cm_txt, "ConnectionsManager :cond_153 version anchor missing!"
+
+    old_sv_spoof = (
+        "    const p1, 0xb30f\n\n"
+        "    const/16 v0, 0xb1\n\n"
+        "    .line 308\n"
+        '    const-string v1, "10.10.1 (45839)"'
+    )
+    new_sv_spoof = (
+        "    const p1, 0x12209\n\n"
+        "    const/16 v0, 0xe8\n\n"
+        "    .line 308\n"
+        '    const-string v1, "13.4.6 (74249)"'
+    )
+    if old_sv_spoof in cm_txt:
+        cm_txt = cm_txt.replace(old_sv_spoof, new_sv_spoof, 1)
+    else:
+        assert new_sv_spoof in cm_txt, "ConnectionsManager setClientVersionSpoof spoof anchor missing!"
+
+    old_sv_norm = (
+        "    const p1, 0x11abb\n\n"
+        "    const/16 v0, 0xe8\n\n"
+        '    const-string v1, "13.1.1 (72379)"'
+    )
+    new_sv_norm = (
+        "    const p1, 0x12209\n\n"
+        "    const/16 v0, 0xe8\n\n"
+        '    const-string v1, "13.4.6 (74249)"'
+    )
+    if old_sv_norm in cm_txt:
+        cm_txt = cm_txt.replace(old_sv_norm, new_sv_norm, 1)
+    else:
+        assert new_sv_norm in cm_txt, "ConnectionsManager setClientVersionSpoof normal anchor missing!"
+
+    if cm_txt != cm_orig:
+        open(cm_path, "w", encoding="utf-8", newline="\n").write(cm_txt)
+    print("[OK] ConnectionsManager.smali patched (both init & setClientVersionSpoof -> 13.4.6 (74249), 0x12209, Layer 0xe8)")
+
+    # 2. BuildVars.smali: keep BUILD_VERSION / BUILD_VERSION_STRING / OFFICIAL_TELEGRAM_VERSION in sync
+    bv_path = os.path.join(ROOT, "_smali_classes", "org", "telegram", "messenger", "BuildVars.smali")
+    bv_orig = open(bv_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    bv_txt = bv_orig
+    if "const v0, 0x11abb" in bv_txt:
+        bv_txt = bv_txt.replace("const v0, 0x11abb", "const v0, 0x12209", 1)
+    else:
+        assert "const v0, 0x12209" in bv_txt, "BuildVars BUILD_VERSION anchor missing!"
+    if 'const-string v0, "13.1.1"' in bv_txt:
+        bv_txt = bv_txt.replace('const-string v0, "13.1.1"', 'const-string v0, "13.4.6"', 1)
+    else:
+        assert 'const-string v0, "13.4.6"' in bv_txt, "BuildVars BUILD_VERSION_STRING anchor missing!"
+    if "const/16 v0, 0x1c45" in bv_txt:
+        bv_txt = bv_txt.replace("const/16 v0, 0x1c45", "const/16 v0, 0x1d00", 1)
+    else:
+        assert "const/16 v0, 0x1d00" in bv_txt, "BuildVars OFFICIAL_TELEGRAM_VERSION anchor missing!"
+    if bv_txt != bv_orig:
+        open(bv_path, "w", encoding="utf-8", newline="\n").write(bv_txt)
+    print("[OK] BuildVars.smali patched (13.4.6, 0x12209, 0x1d00)")
+
+    # 3. AyuConstants.smali: update LOGIN_SPOOF_APP_VERSION literal
+    ac_path = os.path.join(ROOT, "_smali_classes", "com", "radolyn", "ayugram", "AyuConstants.smali")
+    ac_orig = open(ac_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    ac_txt = ac_orig
+    old_ac = (
+        "    const-wide v0, -0x5426be659d7L\n\n"
+        "    invoke-static {v0, v1}, Lorg/lsposed/lsparanoid/Deobfuscator$AyuGram4A$TMessagesProj;->getString(J)Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n"
+        "    sput-object v0, Lcom/radolyn/ayugram/AyuConstants;->LOGIN_SPOOF_APP_VERSION:Ljava/lang/String;"
+    )
+    new_ac = (
+        '    const-string v0, "13.4.6 (74249)"\n\n'
+        "    sput-object v0, Lcom/radolyn/ayugram/AyuConstants;->LOGIN_SPOOF_APP_VERSION:Ljava/lang/String;"
+    )
+    if old_ac in ac_txt:
+        ac_txt = ac_txt.replace(old_ac, new_ac, 1)
+    else:
+        assert new_ac in ac_txt, "AyuConstants LOGIN_SPOOF_APP_VERSION anchor missing!"
+    if ac_txt != ac_orig:
+        open(ac_path, "w", encoding="utf-8", newline="\n").write(ac_txt)
+    print("[OK] AyuConstants.smali patched (LOGIN_SPOOF_APP_VERSION -> 13.4.6 (74249))")
+
+    # 4. LocaleController.smali: sanitize ALL strings at runtime via OnionLocaleSanitizer.clean()
+    lc_path = os.path.join(ROOT, "_smali_classes", "org", "telegram", "messenger", "LocaleController.smali")
+    lc_orig = open(lc_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    lc_txt = lc_orig
+    old_lc = (
+        "    .line 1638\n"
+        "    :cond_20\n"
+        "    sget p2, Lorg/telegram/messenger/R$string;->AppUpdate:I\n\n"
+        "    if-eq p3, p2, :cond_2e\n\n"
+        '    const-string p2, "AppUpdate"\n\n'
+        "    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n\n"
+        "    move-result p1\n\n"
+        "    if-eqz p1, :cond_2d\n\n"
+        "    goto :goto_2e\n\n"
+        "    :cond_2d\n"
+        "    return-object p0\n\n"
+        "    .line 1639\n"
+        "    :cond_2e\n"
+        "    :goto_2e\n"
+        '    const-string p1, "Telegram"\n\n'
+        '    const-string p2, "OnionGram"\n\n'
+        "    invoke-virtual {p0, p1, p2}, Ljava/lang/String;->replaceAll(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;\n\n"
+        "    move-result-object p0\n\n"
+        "    return-object p0"
+    )
+    new_lc = (
+        "    .line 1638\n"
+        "    :cond_20\n"
+        "    invoke-static {p0}, Lcom/oniongram/OnionLocaleSanitizer;->clean(Ljava/lang/String;)Ljava/lang/String;\n\n"
+        "    move-result-object p0\n\n"
+        "    return-object p0"
+    )
+    if old_lc in lc_txt:
+        lc_txt = lc_txt.replace(old_lc, new_lc, 1)
+    else:
+        assert "Lcom/oniongram/OnionLocaleSanitizer;->clean" in lc_txt, "LocaleController getStringInternal anchor missing!"
+    if lc_txt != lc_orig:
+        open(lc_path, "w", encoding="utf-8", newline="\n").write(lc_txt)
+    print("[OK] LocaleController.smali hooked with OnionLocaleSanitizer.clean()")
+
+    # 5. LocaleUtils.smali: lowercase onionGram fallback
+    lu_path = os.path.join(ROOT, "_smali_classes", "com", "exteragram", "messenger", "utils", "text", "LocaleUtils.smali")
+    lu_orig = open(lu_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    lu_txt = lu_orig
+    if 'const-string v0, "OnionGram"' in lu_txt:
+        lu_txt = lu_txt.replace('const-string v0, "OnionGram"', 'const-string v0, "onionGram"', 1)
+    if lu_txt != lu_orig:
+        open(lu_path, "w", encoding="utf-8", newline="\n").write(lu_txt)
+    print("[OK] LocaleUtils.smali fallback -> onionGram")
+
+
+def patch_liquid_glass_smali():
+    """Tune native blur3 / GlassEngine translucency & active tab pill contrast in classes3.dex."""
+    bbp_path = os.path.join(
+        ROOT, "_smali_classes3", "org", "telegram", "ui", "Components",
+        "blur3", "drawable", "color", "impl", "BlurredBackgroundProviderImpl.smali",
+    )
+    bbp_orig = open(bbp_path, "r", encoding="utf-8").read().replace("\r\n", "\n")
+    bbp_txt = bbp_orig
+
+    # 1. key_chat_messagePanelBackground (L242-247)
+    old_panel = (
+        "    .line 275\n"
+        "    invoke-static {p1}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p1\n\n"
+        "    if-eqz p1, :cond_c\n\n"
+        "    const p1, 0x3f59999a    # 0.85f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p1, 0x3f428f5c    # 0.76f"
+    )
+    new_panel = (
+        "    .line 275\n"
+        "    invoke-static {p1}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p1\n\n"
+        "    if-eqz p1, :cond_c\n\n"
+        "    const p1, 0x3f0f5c29    # 0.56f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p1, 0x3f0a3d71    # 0.54f"
+    )
+    if old_panel in bbp_txt:
+        bbp_txt = bbp_txt.replace(old_panel, new_panel, 1)
+    else:
+        assert new_panel in bbp_txt, "BlurredBackgroundProviderImpl chat panel glass anchor missing!"
+
+    # 2. key_glass_targetMainTopPanel (L516-521)
+    old_top = (
+        "    .line 48\n"
+        "    invoke-static {p2}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p2\n\n"
+        "    if-eqz p2, :cond_c\n\n"
+        "    const p2, 0x3f59999a    # 0.85f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p2, 0x3f428f5c    # 0.76f"
+    )
+    new_top = (
+        "    .line 48\n"
+        "    invoke-static {p2}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p2\n\n"
+        "    if-eqz p2, :cond_c\n\n"
+        "    const p2, 0x3f0f5c29    # 0.56f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p2, 0x3f0a3d71    # 0.54f"
+    )
+    if old_top in bbp_txt:
+        bbp_txt = bbp_txt.replace(old_top, new_top, 1)
+    else:
+        assert new_top in bbp_txt, "BlurredBackgroundProviderImpl mainTopPanel glass anchor missing!"
+
+    # 3. key_glass_targetMainTabs (L624-629)
+    old_tabs = (
+        "    .line 28\n"
+        "    invoke-static {p1}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p1\n\n"
+        "    if-eqz p1, :cond_c\n\n"
+        "    const p1, 0x3f59999a    # 0.85f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p1, 0x3f428f5c    # 0.76f"
+    )
+    new_tabs = (
+        "    .line 28\n"
+        "    invoke-static {p1}, Lorg/telegram/messenger/LiteMode;->isEnabled(I)Z\n\n"
+        "    move-result p1\n\n"
+        "    if-eqz p1, :cond_c\n\n"
+        "    const p1, 0x3f0f5c29    # 0.56f\n\n"
+        "    goto :goto_f\n\n"
+        "    :cond_c\n"
+        "    const p1, 0x3f0a3d71    # 0.54f"
+    )
+    if old_tabs in bbp_txt:
+        bbp_txt = bbp_txt.replace(old_tabs, new_tabs, 1)
+    else:
+        assert new_tabs in bbp_txt, "BlurredBackgroundProviderImpl mainTabs glass anchor missing!"
+
+    # 4. premiumButton specular rim glare (L1463)
+    old_rim = (
+        "    const/4 v0, -0x1\n\n"
+        "    const v1, 0x20ffffff\n\n"
+        "    .line 316\n"
+        "    invoke-virtual {p0, v0, v1}, Lorg/telegram/ui/Components/blur3/drawable/color/BlurredBackgroundProviderBuilder;->setStrokeColorTop(II)"
+    )
+    new_rim = (
+        "    const/4 v0, -0x1\n\n"
+        "    const v1, 0x3cffffff\n\n"
+        "    .line 316\n"
+        "    invoke-virtual {p0, v0, v1}, Lorg/telegram/ui/Components/blur3/drawable/color/BlurredBackgroundProviderBuilder;->setStrokeColorTop(II)"
+    )
+    if old_rim in bbp_txt:
+        bbp_txt = bbp_txt.replace(old_rim, new_rim, 1)
+    else:
+        assert new_rim in bbp_txt, "BlurredBackgroundProviderImpl premiumButton rim glare anchor missing!"
+
+    if bbp_txt != bbp_orig:
+        open(bbp_path, "w", encoding="utf-8", newline="\n").write(bbp_txt)
+    print("[OK] BlurredBackgroundProviderImpl.smali patched (0.56f/0.54f glass + 0x3cffffff rim glare)")
+
+    # 5. MainTabsLayout.smali: improve active tab pill contrast on AMOLED/dark themes
+    mtl_path = os.path.join(ROOT, "_smali_classes3", "org", "telegram", "ui", "MainTabsLayout.smali")
+    mtl_orig = open(mtl_path, "r", encoding="utf-8").read()
+    mtl_norm = mtl_orig.replace("\r\n", "\n")
+    old_sel = (
+        "    sget v1, Lorg/telegram/ui/ActionBar/Theme;->key_glass_tabSelected:I\n\n"
+        "    iget-object v2, p0, Lorg/telegram/ui/MainTabsLayout;->resourcesProvider:Lorg/telegram/ui/ActionBar/Theme$ResourcesProvider;\n\n"
+        "    invoke-static {v1, v2}, Lorg/telegram/ui/ActionBar/Theme;->getColor(ILorg/telegram/ui/ActionBar/Theme$ResourcesProvider;)I\n\n"
+        "    move-result v1\n\n"
+        "    const v2, 0x3db851ec    # 0.09f"
+    )
+    new_sel = (
+        "    sget v1, Lorg/telegram/ui/ActionBar/Theme;->key_glass_tabSelected:I\n\n"
+        "    iget-object v2, p0, Lorg/telegram/ui/MainTabsLayout;->resourcesProvider:Lorg/telegram/ui/ActionBar/Theme$ResourcesProvider;\n\n"
+        "    invoke-static {v1, v2}, Lorg/telegram/ui/ActionBar/Theme;->getColor(ILorg/telegram/ui/ActionBar/Theme$ResourcesProvider;)I\n\n"
+        "    move-result v1\n\n"
+        "    const v2, 0x3e23d70a    # 0.16f"
+    )
+    if old_sel in mtl_norm:
+        mtl_new = mtl_norm.replace(old_sel, new_sel, 1)
+        open(mtl_path, "w", encoding="utf-8", newline="\n").write(mtl_new)
+    else:
+        assert new_sel in mtl_norm, "MainTabsLayout key_glass_tabSelected alpha anchor missing!"
+    print("[OK] MainTabsLayout.smali patched (active tab selector alpha 0.09f -> 0.16f)")
+
+
 if __name__ == "__main__":
     patch_manifest_axml()
     patch_account_xmls()
@@ -746,4 +1032,6 @@ if __name__ == "__main__":
     patch_ayu_inapp_and_alerts()
     patch_settings_and_profile_smali()
     patch_login_and_intro_smali()
+    patch_login_version_and_locale_smali()
+    patch_liquid_glass_smali()
     print("=== ALL V9 MANIFEST, XML, AND SMALI PATCHES APPLIED SUCCESSFULLY ===")
