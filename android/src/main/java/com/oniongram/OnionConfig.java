@@ -10,7 +10,7 @@ public class OnionConfig {
     public static final String CHANNEL_URL = "https://t.me/onion_gramm";
     public static final String CHAT_USERNAME = "@oniongramchat";
     public static final String CHAT_URL = "https://t.me/oniongramchat";
-    public static final String VERSION_LABEL = "3.0.0";
+    public static final String VERSION_LABEL = "4.0.0";
 
     // Tor Browser & Proxy Settings
     public static final String KEY_TOR_ENABLED = "tor_routing_enabled";
@@ -38,6 +38,10 @@ public class OnionConfig {
     public static final String KEY_PHOTO_AMBIENT_GLOW = "onion_photo_ambient_glow";
     public static final String KEY_FREE_BADGE_STYLE = "onion_free_badge_style";
     public static final String KEY_PROFILE_BACKDROP = "onion_profile_backdrop";
+    public static final String KEY_PROFILE_BG_COLOR = "onion_profile_bg_color";
+    public static final String KEY_PROFILE_BG_PHOTO = "onion_profile_bg_photo";
+    public static final String KEY_PROFILE_BG_PHOTO_DIM = "onion_profile_bg_photo_dim";
+    public static final String KEY_BADGE_3D_COLOR = "onion_badge_3d_color";
     public static final String KEY_CLOUD_SYNC_ENABLED = "onion_cloud_sync_enabled";
     public static final String KEY_UPDATER_SKIP_TAG = "onion_updater_skip_tag";
     public static final String KEY_UPDATER_LAST_CHECK = "onion_updater_last_check";
@@ -317,6 +321,53 @@ public class OnionConfig {
 
     public void setPhotoAmbientGlowEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_PHOTO_AMBIENT_GLOW, enabled).apply();
+    }
+
+    // --- 3D BADGE MODEL COLOR (0 = Original Bob 3D material) ---
+    public int getBadge3dColor() {
+        return prefs.getInt(KEY_BADGE_3D_COLOR, 0);
+    }
+
+    public void setBadge3dColor(int argb) {
+        prefs.edit().putInt(KEY_BADGE_3D_COLOR, argb).apply();
+    }
+
+    public String getBadge3dColorLabel() {
+        int c = getBadge3dColor();
+        if (c == 0) return "Оригинал";
+        return String.format(java.util.Locale.US, "#%06X", c & 0xFFFFFF);
+    }
+
+    // --- PROFILE CUSTOM BACKGROUND COLOR & GALLERY PHOTO ---
+    public int getProfileBgColor() {
+        return prefs.getInt(KEY_PROFILE_BG_COLOR, 0);
+    }
+
+    public void setProfileBgColor(int argb) {
+        prefs.edit().putInt(KEY_PROFILE_BG_COLOR, argb).apply();
+    }
+
+    public String getProfileBgColorLabel() {
+        int c = getProfileBgColor();
+        if (c == 0) return "По умолчанию";
+        return String.format(java.util.Locale.US, "#%06X", c & 0xFFFFFF);
+    }
+
+    public String getProfileBgPhotoPath() {
+        String p = prefs.getString(KEY_PROFILE_BG_PHOTO, "");
+        return p == null ? "" : p;
+    }
+
+    public void setProfileBgPhotoPath(String path) {
+        prefs.edit().putString(KEY_PROFILE_BG_PHOTO, path == null ? "" : path).apply();
+    }
+
+    public float getProfileBgPhotoDim() {
+        return prefs.getFloat(KEY_PROFILE_BG_PHOTO_DIM, 0.36f);
+    }
+
+    public void setProfileBgPhotoDim(float dim) {
+        prefs.edit().putFloat(KEY_PROFILE_BG_PHOTO_DIM, Math.max(0f, Math.min(0.85f, dim))).apply();
     }
 
     // --- FREE PROFILE BADGE ("none", "snow", "star", "crystal", "bolt", "moon", "flame") ---

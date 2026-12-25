@@ -93,7 +93,10 @@ public final class OnionPopupGlassHelper {
         if (popupLayout == null || !OnionBoot.isLiquidGlassForced()) return;
         try {
             ensureReflect();
-            if (sGetGlassFactory == null || sApplyToPopup == null || sCaptureBlur == null) return;
+            if (sGetGlassFactory == null || sApplyToPopup == null || sCaptureBlur == null) {
+                applyDirectLiquidGlassFallback(popupLayout);
+                return;
+            }
 
             Object resProvider = sPopupResProviderField != null ? sPopupResProviderField.get(popupLayout) : null;
             Object factory = sGetGlassFactory.invoke(popupLayout);
@@ -187,5 +190,35 @@ public final class OnionPopupGlassHelper {
             });
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * Direct Liquid Glass fallback for CherryGram 13.4.6 ActionBarPopupWindowLayout
+     * (translucent smoky frosted glass card + bright white specular rim, 100% hardware-safe).
+     */
+    private static void applyDirectLiquidGlassFallback(final View popupLayout) {
+        try {
+            final float d = popupLayout.getResources().getDisplayMetrics().density;
+            boolean isDark = true;
+            try {
+                Class<?> cgTheme = Class.forName("org.telegram.ui.ActionBar.\u110c");
+                Object res = cgTheme.getMethod("\u1c82").invoke(null);
+                if (res instanceof Boolean) isDark = (Boolean) res;
+            } catch (Throwable ignored) {}
+
+            android.graphics.drawable.GradientDrawable glassBg = new android.graphics.drawable.GradientDrawable();
+            glassBg.setCornerRadius(16f * d);
+            glassBg.setColor(isDark ? 0xA614161D : 0xC8F4F6FB);
+            glassBg.setStroke(Math.max(1, Math.round(1.1f * d)), isDark ? 0x4CFFFFFF : 0x66FFFFFF);
+
+            // Replace backgroundDrawable field directly on ActionBarPopupWindowLayout
+            try {
+                Method setBg = popupLayout.getClass().getMethod("setBackgroundDrawable", Drawable.class);
+                setBg.invoke(popupLayout, glassBg);
+            } catch (Throwable ignored) {
+                popupLayout.setBackground(glassBg);
+            }
+            popupLayout.invalidate();
+        } catch (Throwable ignored) {}
     }
 }

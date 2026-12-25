@@ -121,13 +121,19 @@ public final class AyuBridge {
         try {
             OnionBoot.sForceLiquidGlass = enabled;
 
-            // 1. Telegram 13.1 LiteMode Liquid Glass + Chat Blur flags (critical for iBlur3 / Glass!)
+            // 1. Telegram 13.1/13.4 LiteMode Liquid Glass + Chat Blur flags (unobfuscated + CherryGram R8!)
             try {
                 Class<?> lm = Class.forName("org.telegram.messenger.LiteMode");
                 Method toggle = lm.getMethod("toggleFlag", int.class, boolean.class);
                 toggle.invoke(null, 0x40000, enabled); // FLAG_LIQUID_GLASS
                 toggle.invoke(null, 0x100, enabled);   // FLAG_CHAT_BLUR
             } catch (Throwable ignored) {
+                try {
+                    Class<?> cgLm = Class.forName("org.telegram.messenger.\u3abc");
+                    Method toggle = cgLm.getMethod("\u11f7", int.class, boolean.class);
+                    toggle.invoke(null, 0x40000, enabled);
+                    toggle.invoke(null, 0x100, enabled);
+                } catch (Throwable ignored2) {}
             }
 
             // 2. exteraGram native ForceBlur, Glass Menus, GLARE outline.
@@ -263,7 +269,30 @@ public final class AyuBridge {
             postProxyChangedNotification();
             return true;
         } catch (Throwable ignored) {
-            return false;
+            // CherryGram 13.4.6 / vanilla Telegram direct native_setProxySettings fallback
+            try {
+                if (context != null) {
+                    SharedPreferences sp = context.getApplicationContext().getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+                    sp.edit()
+                            .putBoolean("proxy_enabled", true)
+                            .putString("proxy_ip", host)
+                            .putInt("proxy_port", port)
+                            .putString("proxy_secret", secret != null ? secret : "")
+                            .putString("proxy_user", "")
+                            .putString("proxy_pass", "")
+                            .apply();
+                }
+                Class<?> cm = Class.forName("org.telegram.tgnet.ConnectionsManager");
+                Method nat = cm.getMethod("native_setProxySettings", int.class, String.class, int.class, String.class, String.class, String.class);
+                for (int acc = 0; acc < 4; acc++) {
+                    try {
+                        nat.invoke(null, acc, host, port, "", "", secret != null ? secret : "");
+                    } catch (Throwable ignored2) {}
+                }
+                return true;
+            } catch (Throwable ignored3) {
+                return false;
+            }
         }
     }
 
@@ -273,11 +302,20 @@ public final class AyuBridge {
                 SharedPreferences sp = context.getApplicationContext().getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
                 sp.edit().putBoolean("proxy_enabled", false).apply();
             }
-            Class<?> psCls = Class.forName("org.telegram.utils.proxy.ProxySettings");
-            Object empty = psCls.getField("EMPTY").get(null);
             Class<?> cm = Class.forName("org.telegram.tgnet.ConnectionsManager");
-            cm.getMethod("setProxySettings", boolean.class, psCls).invoke(null, false, empty);
-            postProxyChangedNotification();
+            try {
+                Class<?> psCls = Class.forName("org.telegram.utils.proxy.ProxySettings");
+                Object empty = psCls.getField("EMPTY").get(null);
+                cm.getMethod("setProxySettings", boolean.class, psCls).invoke(null, false, empty);
+                postProxyChangedNotification();
+            } catch (Throwable ignored2) {
+                Method nat = cm.getMethod("native_setProxySettings", int.class, String.class, int.class, String.class, String.class, String.class);
+                for (int acc = 0; acc < 4; acc++) {
+                    try {
+                        nat.invoke(null, acc, "", 0, "", "", "");
+                    } catch (Throwable ignored3) {}
+                }
+            }
         } catch (Throwable ignored) {
         }
     }

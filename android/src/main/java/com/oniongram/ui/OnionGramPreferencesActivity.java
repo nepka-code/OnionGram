@@ -99,6 +99,10 @@ public class OnionGramPreferencesActivity extends Activity {
         super.onCreate(savedInstanceState);
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         config = OnionConfig.getInstance(this);
+        String extraRoute = getIntent() != null ? getIntent().getStringExtra("route") : null;
+        if (extraRoute != null && !extraRoute.isEmpty()) {
+            currentRoute = extraRoute;
+        }
         buildWholeUi();
     }
 
@@ -111,6 +115,8 @@ public class OnionGramPreferencesActivity extends Activity {
             mainContent = buildMainScreen();
             mainScroll.addView(mainContent);
             theme.applySystemBars(this, rootOverlay, headerBar, mainContent, subContainer);
+        } else if (ROUTE_CUSTOMIZATION.equals(currentRoute)) {
+            buildWholeUi();
         }
     }
 
@@ -558,6 +564,195 @@ public class OnionGramPreferencesActivity extends Activity {
     }
 
     private void renderCustomizationSubscreen() {
+        // -2. 3D Models (60/120fps lag-free) + 3D Model Color Picker
+        subContainer.addView(theme.createSectionLabel(this, "3D-модели значков и их цвет"));
+        LinearLayout model3dCard = theme.createCard(this);
+        model3dCard.setPadding(theme.dp(14), theme.dp(14), theme.dp(14), theme.dp(14));
+
+        TextView m3dTitle = new TextView(this);
+        m3dTitle.setText("Цвет 3D-моделей: " + config.getBadge3dColorLabel());
+        m3dTitle.setTextColor(theme.textPrimary);
+        m3dTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        m3dTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        model3dCard.addView(m3dTitle);
+
+        final int[] modelPalette = new int[]{
+                0, 0xFFFFD700, 0xFFFF3B5C, 0xFF22D3EE, 0xFFA855F7,
+                0xFF10B981, 0xFFF472B6, 0xFF3B82F6, 0xFFE2E8F0
+        };
+        LinearLayout m3dSwatches = new LinearLayout(this);
+        m3dSwatches.setOrientation(LinearLayout.HORIZONTAL);
+        m3dSwatches.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams m3dSwLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        m3dSwLp.topMargin = theme.dp(10);
+        m3dSwLp.bottomMargin = theme.dp(12);
+        m3dSwatches.setLayoutParams(m3dSwLp);
+        for (final int col : modelPalette) {
+            View dot = new View(this);
+            int sz = theme.dp(28);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(sz, sz);
+            dlp.rightMargin = theme.dp(7);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(col == 0 ? 0xFF2D2E36 : col);
+            boolean sel = (config.getBadge3dColor() == col);
+            bg.setStroke(theme.dp(sel ? 2 : 1), sel ? Color.WHITE : 0x55FFFFFF);
+            dot.setBackground(bg);
+            dot.setOnClickListener(v -> {
+                config.setBadge3dColor(col);
+                buildWholeUi();
+                OnionTheme.showTelegramToast(rootOverlay, theme, "Цвет 3D-модели: " + config.getBadge3dColorLabel());
+            });
+            m3dSwatches.addView(dot, dlp);
+        }
+        model3dCard.addView(m3dSwatches);
+
+        LinearLayout m3dBtns = new LinearLayout(this);
+        m3dBtns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView open3dBtn = makePillBtn("3D-витрина 360°", true);
+        open3dBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        open3dBtn.setOnClickListener(v -> show3dShowcasePicker());
+
+        View m3dGap = new View(this);
+        m3dGap.setLayoutParams(new LinearLayout.LayoutParams(theme.dp(8), 1));
+
+        TextView hex3dBtn = makePillBtn("Свой HEX", false);
+        hex3dBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        hex3dBtn.setOnClickListener(v -> showHexColorDialog("Цвет 3D-модели (#RRGGBB)", config.getBadge3dColor(), c -> {
+            config.setBadge3dColor(c);
+            buildWholeUi();
+        }));
+        m3dBtns.addView(open3dBtn);
+        m3dBtns.addView(m3dGap);
+        m3dBtns.addView(hex3dBtn);
+        model3dCard.addView(m3dBtns);
+        subContainer.addView(model3dCard);
+
+        // -1. Profile Background: Custom Color + Upload Photo from Gallery + Animated Particles
+        subContainer.addView(theme.createSectionLabel(this, "Фон профиля (цвет и своё фото)"));
+        LinearLayout profBgCard = theme.createCard(this);
+        profBgCard.setPadding(theme.dp(14), theme.dp(14), theme.dp(14), theme.dp(14));
+
+        TextView pbTitle = new TextView(this);
+        boolean hasPhoto = !config.getProfileBgPhotoPath().isEmpty();
+        pbTitle.setText("Цвет фона: " + config.getProfileBgColorLabel() + (hasPhoto ? " • Фото установлено" : ""));
+        pbTitle.setTextColor(theme.textPrimary);
+        pbTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        pbTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        profBgCard.addView(pbTitle);
+
+        final int[] bgPalette = new int[]{
+                0, 0xFF0F172A, 0xFF3B0764, 0xFF4C0519, 0xFF064E3B,
+                0xFF7C2D12, 0xFF172554, 0xFF701A75, 0xFF1E293B
+        };
+        LinearLayout bgSwatches = new LinearLayout(this);
+        bgSwatches.setOrientation(LinearLayout.HORIZONTAL);
+        bgSwatches.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams bgSwLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bgSwLp.topMargin = theme.dp(10);
+        bgSwLp.bottomMargin = theme.dp(12);
+        bgSwatches.setLayoutParams(bgSwLp);
+        for (final int col : bgPalette) {
+            View dot = new View(this);
+            int sz = theme.dp(28);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(sz, sz);
+            dlp.rightMargin = theme.dp(7);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(col == 0 ? 0xFF2D2E36 : col);
+            boolean sel = (config.getProfileBgColor() == col);
+            bg.setStroke(theme.dp(sel ? 2 : 1), sel ? Color.WHITE : 0x55FFFFFF);
+            dot.setBackground(bg);
+            dot.setOnClickListener(v -> {
+                config.setProfileBgColor(col);
+                OnionProfileBackdrop.invalidateCache();
+                buildWholeUi();
+                OnionTheme.showTelegramToast(rootOverlay, theme, "Цвет фона профиля обновлён");
+            });
+            bgSwatches.addView(dot, dlp);
+        }
+        profBgCard.addView(bgSwatches);
+
+        LinearLayout photoBtnRow = new LinearLayout(this);
+        photoBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams pbrLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pbrLp.bottomMargin = theme.dp(8);
+        photoBtnRow.setLayoutParams(pbrLp);
+
+        TextView pickPhotoBtn = makePillBtn("Загрузить фото из галереи", true);
+        pickPhotoBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f));
+        pickPhotoBtn.setOnClickListener(v -> OnionProfilePhotoPickerActivity.launch(this));
+
+        View pGap = new View(this);
+        pGap.setLayoutParams(new LinearLayout.LayoutParams(theme.dp(8), 1));
+
+        TextView clearPhotoBtn = makePillBtn(hasPhoto ? "Удалить фото" : "Свой HEX", false);
+        clearPhotoBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.9f));
+        clearPhotoBtn.setOnClickListener(v -> {
+            if (!config.getProfileBgPhotoPath().isEmpty()) {
+                OnionProfileBackdrop.clearProfilePhoto(this);
+                buildWholeUi();
+                OnionTheme.showTelegramToast(rootOverlay, theme, "Фото фона профиля удалено");
+            } else {
+                showHexColorDialog("Цвет фона профиля (#RRGGBB)", config.getProfileBgColor(), c -> {
+                    config.setProfileBgColor(c);
+                    OnionProfileBackdrop.invalidateCache();
+                    buildWholeUi();
+                });
+            }
+        });
+        photoBtnRow.addView(pickPhotoBtn);
+        photoBtnRow.addView(pGap);
+        photoBtnRow.addView(clearPhotoBtn);
+        profBgCard.addView(photoBtnRow);
+
+        addLgSlider(profBgCard, "Затемнение фото профиля", Math.round(config.getProfileBgPhotoDim() * 100), 80,
+                p -> p + "%",
+                p -> {
+                    config.setProfileBgPhotoDim(p / 100f);
+                    OnionProfileBackdrop.invalidateCache();
+                });
+
+        // Animated profile effect selector
+        final String[][] animStyles = {
+                {"spark", "Spark"}, {"winter", "Winter"}, {"aurora", "Aurora"},
+                {"nebula", "Nebula"}, {"matrix", "Matrix"}, {"none", "Выкл"}
+        };
+        LinearLayout animRow = new LinearLayout(this);
+        animRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        arLp.topMargin = theme.dp(6);
+        animRow.setLayoutParams(arLp);
+        String curStyle = config.getProfileBackdropStyle();
+        for (final String[] st : animStyles) {
+            TextView chip = new TextView(this);
+            chip.setText(st[1]);
+            boolean active = st[0].equals(curStyle);
+            chip.setTextColor(active ? Color.WHITE : theme.textSecondary);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(theme.dp(4), theme.dp(7), theme.dp(4), theme.dp(7));
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(theme.dp(10));
+            cbg.setColor(active ? theme.accent : 0x22FFFFFF);
+            chip.setBackground(cbg);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            clp.rightMargin = theme.dp(4);
+            chip.setLayoutParams(clp);
+            chip.setOnClickListener(v -> {
+                config.setProfileBackdropStyle(st[0]);
+                OnionProfileBackdrop.invalidateCache();
+                buildWholeUi();
+            });
+            animRow.addView(chip);
+        }
+        profBgCard.addView(animRow);
+        subContainer.addView(profBgCard);
+
         // 0. Real Liquid Glass (ybouane/liquidglass AGSL GPU Shaders + Interactive Draggable Lens)
         subContainer.addView(theme.createSectionLabel(this, "Реальный Liquid Glass (ybouane/liquidglass)"));
         LinearLayout lgToggleCard = theme.createCard(this);
@@ -2029,6 +2224,16 @@ public class OnionGramPreferencesActivity extends Activity {
     }
 
     private void handleBack() {
+        String launchedRoute = getIntent() != null ? getIntent().getStringExtra("route") : null;
+        if (launchedRoute != null && !launchedRoute.isEmpty() && launchedRoute.equals(currentRoute)) {
+            if (ROUTE_TOR.equals(currentRoute)) saveTorFields();
+            if (ROUTE_FUNSTAT.equals(currentRoute) && funstatTokenInput != null) {
+                config.setFunstatToken(funstatTokenInput.getText().toString().trim());
+            }
+            finish();
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+            return;
+        }
         if (!ROUTE_MAIN.equals(currentRoute)) {
             if (ROUTE_TOR.equals(currentRoute)) saveTorFields();
             if (ROUTE_FUNSTAT.equals(currentRoute) && funstatTokenInput != null) {
@@ -2050,6 +2255,64 @@ public class OnionGramPreferencesActivity extends Activity {
             finish();
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         }
+    }
+
+    private interface IntCallback {
+        void onColor(int color);
+    }
+
+    private void show3dShowcasePicker() {
+        final String[] names = new String[]{
+                "Swifft (оригинальный аккаунт)",
+                "Spark (проект Spark)",
+                "Support (поддержка onionGram)",
+                "Nova (премиум-поддержка)",
+                "Снежинка (бесплатный)",
+                "Звезда (бесплатный)",
+                "Кристалл (бесплатный)",
+                "Молния (бесплатный)",
+                "Луна (бесплатный)",
+                "Искра (бесплатный)"
+        };
+        final String[] types = new String[]{
+                "swifft", "spark", "support", "nova",
+                "free_snow", "free_star", "free_crystal", "free_bolt", "free_moon", "free_flame"
+        };
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("3D-витрина всех моделей (360°)")
+                .setItems(names, (d, which) -> {
+                    int num = which < 4 ? 1 : (1000 + which * 111);
+                    com.oniongram.badges.OnionBadgeManager.showBadgeBottomSheet(this, types[which], names[which], num);
+                })
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private void showHexColorDialog(String title, int currentColor, final IntCallback cb) {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("#FF3B5C");
+        if (currentColor != 0) {
+            input.setText(String.format(java.util.Locale.US, "#%06X", currentColor & 0xFFFFFF));
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(input)
+                .setPositiveButton("Применить", (d, w) -> {
+                    String raw = input.getText().toString().trim();
+                    if (!raw.startsWith("#")) raw = "#" + raw;
+                    try {
+                        int parsed = Color.parseColor(raw);
+                        if (cb != null) cb.onColor(parsed | 0xFF000000);
+                    } catch (Throwable ignored) {
+                        OnionTheme.showTelegramToast(rootOverlay, theme, "Неверный HEX-формат (пример: #FF3B5C)");
+                    }
+                })
+                .setNeutralButton("Сбросить", (d, w) -> {
+                    if (cb != null) cb.onColor(0);
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
     }
 
     @Override

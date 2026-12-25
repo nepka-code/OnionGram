@@ -490,7 +490,13 @@ public final class OnionIosSwitchRenderer {
             Class<?> themeCls = Class.forName("org.telegram.ui.ActionBar.Theme");
             Object res = themeCls.getMethod("isCurrentThemeDark").invoke(null);
             if (res instanceof Boolean) return (Boolean) res;
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {
+            try {
+                Class<?> cgTheme = Class.forName("org.telegram.ui.ActionBar.\u110c");
+                Object res = cgTheme.getMethod("\u1c82").invoke(null);
+                if (res instanceof Boolean) return (Boolean) res;
+            } catch (Throwable ignored2) {}
+        }
         return true;
     }
 
