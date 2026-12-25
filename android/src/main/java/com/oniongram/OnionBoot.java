@@ -33,11 +33,10 @@ public final class OnionBoot {
             OnionCrashGuard.install(app);
             OnionAvatarDecor.refresh(app);
 
-            // Apply Liquid Glass SYNCHRONOUSLY before LaunchActivity / DialogsActivity create blur3 factories!
+            // Read Liquid Glass flag SYNCHRONOUSLY via SharedPreferences ONLY (zero Telegram class reflection during Application.onCreate!)
             try {
                 OnionConfig cfgSync = OnionConfig.getInstance(app);
                 sForceLiquidGlass = cfgSync.isLiquidGlass();
-                AyuBridge.applyTelegramLiquidGlass(app, sForceLiquidGlass);
             } catch (Throwable ignored) {}
 
             // Warm caches on background thread so onDraw hooks NEVER touch disk / SharedPreferences on UI thread!
@@ -53,6 +52,12 @@ public final class OnionBoot {
             warm.start();
 
             Handler h = new Handler(Looper.getMainLooper());
+            // Post first Liquid Glass reflection pass onto main Looper AFTER ApplicationLoader.onCreate() finishes initializing SharedConfig!
+            h.post(() -> {
+                try {
+                    AyuBridge.applyTelegramLiquidGlass(app, sForceLiquidGlass);
+                } catch (Throwable ignored) {}
+            });
             h.postDelayed(() -> {
                 try {
                     OnionConfig cfg = OnionConfig.getInstance(app);
